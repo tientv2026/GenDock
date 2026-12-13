@@ -203,7 +203,7 @@ impl Panel for MarketPanel {
         }
         let line = RectF { y: area.y + area.h - foot, h: foot, ..area };
         let when = self.answered.map(|m| trf("Updated {}", &[&time_of(m)])).unwrap_or_default();
-        let text = if when.is_empty() { "SJC · Vietcombank · Petrolimex".to_string() } else { format!("{when}  ·  SJC · Vietcombank · Petrolimex") };
+        let text = if when.is_empty() { "PNJ · Vietcombank · Petrolimex".to_string() } else { format!("{when}  ·  PNJ · Vietcombank · Petrolimex") };
         p.text(&text, RectF { x: line.x + 4.0, w: line.w - 30.0, ..line }, &style(10.5, 400, theme.subtext));
         let again = RectF { x: line.x + line.w - 22.0, w: 22.0, ..line };
         p.icon(GLYPH_REFRESH, again, 10.0, theme.subtext);

@@ -358,7 +358,8 @@ of its own, and the existing files only call it.
   `icons::shell_name` (the tip), and in `buttons.rs` the dock menu's line,
   `save_set`, and removing a set when it is unpinned. Opening runs on its own
   thread, one app every 350 ms; windows are never moved.
-- **Prices tab** (`market/`): SJC's `PriceService.ashx`, Vietcombank's
+- **Prices tab** (`market/`): PNJ's `get-gold-price` (SJC's own site
+  is behind Cloudflare), Vietcombank's
   `api/exchangerates?date=` and Petrolimex's `cms.item/search` (zone 1), read
   by pure functions in `prices.rs`, tested with copies of their answers. Asked
   in `on_open`, at most every 30 minutes (a minute after a failure). Each

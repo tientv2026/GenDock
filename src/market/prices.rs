@@ -11,7 +11,9 @@ use crate::events::{AppEvent, EventSender};
 use crate::log;
 use crate::net::Net;
 
-pub const GOLD_URL: &str = "https://sjc.com.vn/GoldPrice/Services/PriceService.ashx?method=GetCurrentGoldPricesByBranch&BranchId=1";
+/// PNJ's price list (Hồ Chí Minh City). SJC's own site is behind Cloudflare,
+/// which turns away anything that isn't a browser.
+pub const GOLD_URL: &str = "https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price?zone=00";
 pub const RATES_URL: &str = "https://www.vietcombank.com.vn/api/exchangerates?date=";
 /// Petrolimex's own price list, as its website asks for it (`__vieapps.prices.fetch`
 /// in its `all.js`): base64url of a JSON filter. The site changed these ids in
@@ -53,17 +55,16 @@ fn text<'a>(v: &'a Value, key: &str) -> &'a str {
     v.get(key).and_then(Value::as_str).unwrap_or_default()
 }
 
-/// SJC's answer: the bars (the first line, "Vàng SJC 1L…") and the first
-/// ring of 99.99 ("nhẫn"), in million đồng.
+/// PNJ's answer: SJC bars (`masp` "SJC") and plain 99.99 rings (`N24K`), in
+/// thousand đồng a chỉ, turned into million đồng a lượng (ten chỉ).
 pub fn read_gold(v: &Value) -> Vec<Quote> {
     let Some(rows) = v.get("data").and_then(Value::as_array) else { return Vec::new() };
-    let quote = |row: &Value, name: &str| {
-        let million = |key: &str| row.get(key).and_then(number).map(|n| n / 1_000_000.0);
-        Some(Quote { name: name.into(), buy: million("BuyValue"), sell: million("SellValue")? })
+    let quote = |code: &str, name: &str| {
+        let row = rows.iter().find(|r| text(r, "masp").eq_ignore_ascii_case(code))?;
+        let million = |key: &str| row.get(key).and_then(number).filter(|n| *n > 0.0).map(|n| n / 100.0);
+        Some(Quote { name: name.into(), buy: million("giamua"), sell: million("giaban")? })
     };
-    let bar = rows.iter().find(|r| text(r, "TypeName").contains("SJC")).and_then(|r| quote(r, "SJC"));
-    let ring = rows.iter().find(|r| text(r, "TypeName").to_lowercase().contains("nhẫn")).and_then(|r| quote(r, "Nhẫn 9999"));
-    bar.into_iter().chain(ring).collect()
+    quote("SJC", "SJC").into_iter().chain(quote("N24K", "Nhẫn 9999")).collect()
 }
 
 /// Vietcombank's answer: USD and EUR, bought by transfer and sold.
@@ -178,17 +179,17 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn sjc_gives_bars_and_rings_in_millions() {
-        let v = json!({"success": true, "latestDate": "08:35 12/12/2026", "data": [
-            {"Id": 1, "TypeName": "Vàng SJC 1L, 10L, 1KG", "BranchName": "Hồ Chí Minh", "Buy": "132,000", "BuyValue": 132000000.0, "Sell": "136,000", "SellValue": 136000000.0},
-            {"Id": 2, "TypeName": "Vàng SJC 5 chỉ", "BuyValue": 132000000.0, "SellValue": 136020000.0},
-            {"Id": 3, "TypeName": "Vàng nhẫn SJC 99,99% 1 chỉ, 2 chỉ, 5 chỉ", "BuyValue": 126960396.0396, "SellValue": 129500000.0}
+    fn pnj_gives_sjc_bars_and_rings_in_millions_a_luong() {
+        let v = json!({"chinhanh": "hochiminh", "updateDate": "12/12/2026 08:58:47", "data": [
+            {"masp": "N24K", "tensp": "Nhẫn Trơn PNJ 999.9", "giamua": 12900, "giaban": 13400},
+            {"masp": "SJC", "tensp": "Vàng miếng SJC 999.9", "giamua": 13200, "giaban": 13600},
+            {"masp": "RAW_9999", "tensp": "Vàng nguyên liệu", "giamua": 12800, "giaban": ""}
         ]});
         let g = read_gold(&v);
         assert_eq!(g[0], Quote { name: "SJC".into(), buy: Some(132.0), sell: 136.0 });
-        assert_eq!(g[1].name, "Nhẫn 9999");
-        assert!((g[1].sell - 129.5).abs() < 1e-9);
-        assert!(read_gold(&json!({"success": false})).is_empty());
+        assert_eq!(g[1], Quote { name: "Nhẫn 9999".into(), buy: Some(129.0), sell: 134.0 });
+        assert!(read_gold(&json!({"data": []})).is_empty());
+        assert!(read_gold(&json!({"error": "x"})).is_empty());
     }
 
     #[test]
