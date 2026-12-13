@@ -723,3 +723,5 @@ Fuel	燃油
 No answer this time	这次没有响应
 Updated {}	更新于 {}
 Gold, exchange rates and fuel in Vietnam, asked only while the tab is open	越南的金价、汇率和油价，仅在打开此标签时获取
+Show messages from chat apps	显示聊天应用的消息
+Who wrote and what, for Zalo, Messenger and other chats	谁发来了什么，适用于 Zalo、Messenger 等聊天应用

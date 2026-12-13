@@ -723,3 +723,5 @@ Fuel	Kraftstoff
 No answer this time	Diesmal keine Antwort
 Updated {}	Aktualisiert {}
 Gold, exchange rates and fuel in Vietnam, asked only while the tab is open	Gold, Wechselkurse und Kraftstoff in Vietnam, nur bei offenem Tab abgefragt
+Show messages from chat apps	Nachrichten aus Chat-Apps anzeigen
+Who wrote and what, for Zalo, Messenger and other chats	Wer was geschrieben hat, für Zalo, Messenger und andere Chats

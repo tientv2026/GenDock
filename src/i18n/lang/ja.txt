@@ -723,3 +723,5 @@ Fuel	燃料
 No answer this time	今回は応答がありません
 Updated {}	{} 更新
 Gold, exchange rates and fuel in Vietnam, asked only while the tab is open	ベトナムの金、為替、燃料。タブを開いている間だけ取得
+Show messages from chat apps	チャットアプリのメッセージを表示
+Who wrote and what, for Zalo, Messenger and other chats	Zalo や Messenger などで、誰が何を書いたか

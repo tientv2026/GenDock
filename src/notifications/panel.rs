@@ -118,7 +118,12 @@ impl NotifPanel {
         let known: HashSet<u32> = self.store.items.iter().map(|i| i.id).collect();
         let fresh = new_popups(&known, items, &ctx.cfg.notifications.muted_apps, self.primed, &|i| banners.contains(&i.id));
         if ctx.cfg.popups.notifications {
-            self.popups.extend(fresh.iter().map(|i| PopupKind::Notification { app: i.app.clone(), title: i.title.clone(), aumid: i.aumid.clone() }));
+            let text = ctx.cfg.notifications.chat_text;
+            self.popups.extend(fresh.iter().map(|i| {
+                // A chat's popup says who wrote and what (GenDock).
+                let (app, title) = super::chat::popup_lines(&i.app, &i.aumid, &i.title, &i.body, text);
+                PopupKind::Notification { app, title, aumid: i.aumid.clone() }
+            }));
         }
         if !fresh.is_empty() && !self.is_open {
             self.unread = true;

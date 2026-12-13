@@ -149,6 +149,16 @@ rằm too, unless that is switched off in **Settings, Calendar**. All of it is
 worked out on the PC, without going online. The lunar days are kept in
 `config.toml` as `[calendar] lunar_days`.
 
+### Messages from chat apps
+
+When Zalo, Messenger, Telegram, WhatsApp, Viber, Discord, Teams or another chat
+app sends a Windows notification, the island shows who wrote and the first line
+of what they wrote, for six seconds. A click opens the app to answer: Windows
+lets other apps read notifications, not reply to them. Only what Windows'
+notification holds is shown, and nothing leaves your PC. The web versions show
+up too when their site may send notifications. To see only the name, switch
+off **Settings, Notifications, Show messages from chat apps**.
+
 ### Your calendars
 
 The Calendar tab can show the events of Google Calendar, Outlook or Todoist

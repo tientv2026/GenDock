@@ -723,3 +723,5 @@ Fuel	ईंधन
 No answer this time	इस बार जवाब नहीं मिला
 Updated {}	{} अपडेट हुआ
 Gold, exchange rates and fuel in Vietnam, asked only while the tab is open	वियतनाम में सोना, विनिमय दर और ईंधन, केवल टैब खुला होने पर
+Show messages from chat apps	चैट ऐप्स के संदेश दिखाएँ
+Who wrote and what, for Zalo, Messenger and other chats	किसने क्या लिखा, Zalo, Messenger और अन्य चैट के लिए

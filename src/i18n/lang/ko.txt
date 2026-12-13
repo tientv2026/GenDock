@@ -723,3 +723,5 @@ Fuel	연료
 No answer this time	이번에는 응답이 없습니다
 Updated {}	{} 업데이트
 Gold, exchange rates and fuel in Vietnam, asked only while the tab is open	베트남의 금, 환율, 연료. 탭을 열었을 때만 가져옵니다
+Show messages from chat apps	채팅 앱의 메시지 표시
+Who wrote and what, for Zalo, Messenger and other chats	Zalo, Messenger 등에서 누가 무엇을 보냈는지

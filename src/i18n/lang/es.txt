@@ -723,3 +723,5 @@ Fuel	Combustible
 No answer this time	Sin respuesta esta vez
 Updated {}	Actualizado {}
 Gold, exchange rates and fuel in Vietnam, asked only while the tab is open	Oro, tipos de cambio y combustible en Vietnam, solo con la pestaña abierta
+Show messages from chat apps	Mostrar mensajes de apps de chat
+Who wrote and what, for Zalo, Messenger and other chats	Quién escribió y qué, en Zalo, Messenger y otros chats

@@ -364,6 +364,11 @@ of its own, and the existing files only call it.
   in `on_open`, at most every 30 minutes (a minute after a failure). Each
   day's SJC, USD and RON 95 go into `data\market.json` (8 days) for the
   change and the line. Tab `market`, `PANELS_VERSION` 3.
+- **Messages from chat apps** (`notifications/chat.rs`): pure `popup_lines`
+  turns a chat app's notification into sender and first line (`[notifications]
+  chat_text`), shown for `SHOWS_MS`. Hooks: `take_list` in
+  `notifications/panel.rs` and `duration` in `popups/mod.rs`. No replying:
+  Windows' listener can't, and driving the apps' windows is declined.
 
 ## Calendars by link
 

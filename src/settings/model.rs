@@ -538,6 +538,7 @@ pub fn pages() -> Vec<Page> {
                     k!("Turn off an app's banners in Windows to see it only here"),
                     toggle("notifications", "without_banners", |c| c.notifications.without_banners),
                 ),
+                row(k!("Show messages from chat apps"), k!("Who wrote and what, for Zalo, Messenger and other chats"), toggle("notifications", "chat_text", |c| c.notifications.chat_text)),
                 row(k!("Muted apps"), k!("These never pop up"), Control::Muted),
             ],
         },

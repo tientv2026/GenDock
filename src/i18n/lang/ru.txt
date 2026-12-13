@@ -723,3 +723,5 @@ Fuel	Топливо
 No answer this time	На этот раз нет ответа
 Updated {}	Обновлено {}
 Gold, exchange rates and fuel in Vietnam, asked only while the tab is open	Золото, курсы и топливо во Вьетнаме, только пока вкладка открыта
+Show messages from chat apps	Показывать сообщения из чатов
+Who wrote and what, for Zalo, Messenger and other chats	Кто и что написал в Zalo, Messenger и других чатах

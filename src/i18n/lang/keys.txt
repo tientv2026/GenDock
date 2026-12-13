@@ -474,6 +474,7 @@ Show Windows' taskbar
 Show desktop
 Show hidden icons
 Show it
+Show messages from chat apps
 Show notch
 Show notifications
 Show tray icon
@@ -632,6 +633,7 @@ Which assistants the AI tab shows
 Which monitor shows the island
 Which tabs the open island has, and their keys
 While something plays
+Who wrote and what, for Zalo, Messenger and other chats
 Wi-Fi
 Wi-Fi is off
 Wi-Fi or cable; a click shows how fast it is

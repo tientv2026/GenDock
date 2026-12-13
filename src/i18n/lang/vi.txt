@@ -723,3 +723,5 @@ Fuel	Xăng dầu
 No answer this time	Lần này chưa tải được
 Updated {}	Cập nhật {}
 Gold, exchange rates and fuel in Vietnam, asked only while the tab is open	Giá vàng, tỷ giá và xăng dầu ở Việt Nam, chỉ tải khi mở tab
+Show messages from chat apps	Hiện tin nhắn từ ứng dụng chat
+Who wrote and what, for Zalo, Messenger and other chats	Ai nhắn và nhắn gì, cho Zalo, Messenger và các app chat khác

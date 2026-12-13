@@ -723,3 +723,5 @@ Fuel	Akaryakıt
 No answer this time	Bu sefer yanıt yok
 Updated {}	{} güncellendi
 Gold, exchange rates and fuel in Vietnam, asked only while the tab is open	Vietnam'da altın, döviz ve akaryakıt; yalnızca sekme açıkken
+Show messages from chat apps	Sohbet uygulamalarının mesajlarını göster
+Who wrote and what, for Zalo, Messenger and other chats	Zalo, Messenger ve diğer sohbetlerde kim ne yazdı
