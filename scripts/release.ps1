@@ -49,7 +49,16 @@ try {
     $offer = Join-Path $dist 'update.json'
     Copy-Item 'target\release\gendock.exe' $setup -Force
     & (Join-Path $PSScriptRoot 'sign-update.ps1') -File $setup -Version $Version -Out $offer -Keys $Keys
-    Write-Host "Ready: $setup"
+    # The portable copy (#31): the app in a folder of its own. Its settings
+    # stay in a data folder beside it, and updates replace it where it is.
+    $zip = Join-Path $dist 'GenDock-portable-x64.zip'
+    $box = Join-Path $dist 'portable'
+    Remove-Item -Recurse -Force $box -ErrorAction SilentlyContinue
+    New-Item -ItemType Directory -Force "$box\GenDock" | Out-Null
+    Copy-Item 'target\release\gendock.exe' "$box\GenDock\gendock.exe"
+    Compress-Archive -Path "$box\GenDock" -DestinationPath $zip -Force
+    Remove-Item -Recurse -Force $box
+    Write-Host "Ready: $setup, $zip"
 
     if (-not $Publish) { return }
     if (git status --porcelain) {
@@ -60,5 +69,5 @@ try {
     # Both files at once: "latest" must never have one without the other.
     $text = Join-Path $dist 'notes.md'
     [IO.File]::WriteAllText($text, $(if ($Notes) { $Notes } else { "GenDock $Version" }))
-    Step 'Release' { & $Gh release create "v$Version" $setup $offer --title "GenDock $Version" --notes-file $text --latest }
+    Step 'Release' { & $Gh release create "v$Version" $setup $zip $offer --title "GenDock $Version" --notes-file $text --latest }
 } finally { Pop-Location }

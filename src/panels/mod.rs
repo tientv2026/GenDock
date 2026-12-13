@@ -15,6 +15,7 @@ pub enum PanelId {
     Music,
     Ai,
     Calendar,
+    Todo,
     Notes,
     Widgets,
     Wallpapers,
@@ -34,6 +35,7 @@ impl PanelId {
             PanelId::Music => "music",
             PanelId::Ai => "ai",
             PanelId::Calendar => "calendar",
+            PanelId::Todo => "todo",
             PanelId::Notes => "notes",
             PanelId::Widgets => "widgets",
             PanelId::Wallpapers => "wallpapers",
@@ -53,6 +55,7 @@ impl PanelId {
             "music" => Some(PanelId::Music),
             "ai" => Some(PanelId::Ai),
             "calendar" => Some(PanelId::Calendar),
+            "todo" => Some(PanelId::Todo),
             "notes" => Some(PanelId::Notes),
             "widgets" => Some(PanelId::Widgets),
             "wallpapers" => Some(PanelId::Wallpapers),
@@ -74,6 +77,7 @@ impl PanelId {
             PanelId::Music => k!("Music"),
             PanelId::Ai => k!("AI"),
             PanelId::Calendar => k!("Calendar"),
+            PanelId::Todo => k!("Todo"),
             PanelId::Notes => k!("Notes"),
             PanelId::Widgets => k!("Widgets"),
             PanelId::Wallpapers => k!("Wallpapers"),
@@ -94,6 +98,7 @@ impl PanelId {
             PanelId::Music => '\u{E8D6}',
             PanelId::Ai => '\u{E99A}',
             PanelId::Calendar => '\u{E787}',
+            PanelId::Todo => '\u{E73A}',
             PanelId::Notes => '\u{E70B}',
             PanelId::Widgets => '\u{ECA5}',
             PanelId::Wallpapers => '\u{E91B}',
@@ -117,6 +122,21 @@ pub fn panel_order(names: &[String]) -> Vec<PanelId> {
             out.push(id);
         }
     }
+    out
+}
+
+/// `names` with the tabs in `shown` put in that order; the others (hidden on
+/// this PC, unknown) stay where they are.
+pub fn reordered(names: &[String], shown: &[PanelId]) -> Vec<String> {
+    let mut next = shown.iter().map(|id| id.config_name().to_string());
+    let mut out = Vec::new();
+    for name in names {
+        match PanelId::from_config_name(name) {
+            Some(id) if shown.contains(&id) => out.extend(next.next()),
+            _ => out.push(name.clone()),
+        }
+    }
+    out.extend(next);
     out
 }
 
@@ -196,6 +216,9 @@ pub struct Live {
     pub art: Option<windows::Win32::Graphics::Direct2D::ID2D1Bitmap1>,
     pub color: crate::config::Rgba,
     pub playing: bool,
+    /// The song and who sings it, for the wider closed island.
+    pub title: String,
+    pub artist: String,
 }
 
 #[cfg(test)]
@@ -206,6 +229,12 @@ mod tests {
     fn panel_order_keeps_config_order_drops_unknown_and_dupes() {
         let names = ["clipboard", "bogus", "music", "clipboard"].map(String::from);
         assert_eq!(panel_order(&names), [PanelId::Clipboard, PanelId::Music]);
+    }
+
+    #[test]
+    fn reordering_leaves_tabs_not_shown_in_place() {
+        let names = ["music", "controls", "notes"].map(String::from);
+        assert_eq!(reordered(&names, &[PanelId::Notes, PanelId::Music]), ["notes", "controls", "music"]);
     }
 
     #[test]

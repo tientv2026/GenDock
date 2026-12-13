@@ -6,6 +6,12 @@
 //! non-tool window. Windows group by app: their AppUserModelID, else
 //! their program; a window that matches a pin joins that pin's group.
 
+use std::time::{Duration, Instant};
+
+/// How long an app keeps its place on the dock after its last window goes:
+/// a window hidden for a moment comes back where it was.
+pub const KEEP_PLACE: Duration = Duration::from_secs(5);
+
 /// Classes that never get a button: Windows' shell and our own windows.
 pub const IGNORED_CLASSES: [&str; 10] = [
     "Shell_TrayWnd",
@@ -64,9 +70,69 @@ fn same(a: &str, b: &str) -> bool {
     !a.is_empty() && a.to_lowercase() == b.to_lowercase()
 }
 
+/// Whether a window belongs to a pin. When both name their app, the names
+/// decide: Chrome's profiles and sites installed as apps (from Edge or the
+/// Store) run the browser's program but are apps of their own, as on
+/// Windows' taskbar.
 pub fn matches_pin(w: &TaskWindow, p: &PinKeys) -> bool {
-    let by_id = matches!((p.aumid.as_deref(), w.aumid.as_deref()), (Some(a), Some(b)) if same(a, b));
-    by_id || p.exe.as_deref().is_some_and(|e| same(e, &w.exe))
+    fn named(id: Option<&str>) -> Option<&str> {
+        id.filter(|s| !s.is_empty())
+    }
+    match (named(p.aumid.as_deref()), named(w.aumid.as_deref())) {
+        (Some(a), Some(b)) => same(a, b) || install_suffix(a, b),
+        // A browser's installed web app runs from the browser's program but
+        // is an app of its own (#54): only its id joins it to a pin.
+        _ => !w.aumid.as_deref().is_some_and(is_web_app) && p.exe.as_deref().is_some_and(|e| same_program(e, &w.exe)),
+    }
+}
+
+/// Whether a pin's id `pin` is the window's id `win` with an install's
+/// suffix: Chrome's shortcut says `Chrome.4UHT...` while its main window says
+/// `Chrome`. A profile (`Chrome.UserData.Profile 1`) has dots in its suffix,
+/// so it never counts.
+fn install_suffix(pin: &str, win: &str) -> bool {
+    let (pin, win) = (pin.to_lowercase(), win.to_lowercase());
+    pin.strip_prefix(&win)
+        .and_then(|rest| rest.strip_prefix('.'))
+        .is_some_and(|rest| !rest.is_empty() && rest.chars().all(|c| c.is_ascii_alphanumeric()))
+}
+
+/// The pin a window joins: one with its own app id first, then one of its
+/// program.
+fn pin_for(pins: &[PinKeys], w: &TaskWindow) -> Option<usize> {
+    let by_id = |p: &PinKeys| matches!((p.aumid.as_deref(), w.aumid.as_deref()), (Some(a), Some(b)) if same(a, b));
+    pins.iter().position(by_id).or_else(|| pins.iter().position(|p| matches_pin(w, p)))
+}
+
+/// A website installed as an app from Chrome, Edge or another Chromium
+/// browser: its id is the browser's with `_crx_` and the app's own id.
+pub fn is_web_app(aumid: &str) -> bool {
+    aumid.contains("_crx_")
+}
+
+/// `<root>\app-<version>\<name>`, lowercased: an app that updates itself
+/// into version folders, with its updater in `<root>` (Discord, Slack...).
+/// Its windows name no app id of their own, so the program is all there is.
+fn versioned(exe: &str) -> Option<(String, String)> {
+    let lower = exe.to_lowercase();
+    let mut parts = lower.rsplitn(3, '\\');
+    let (name, dir, root) = (parts.next()?, parts.next()?, parts.next()?);
+    let version = dir.strip_prefix("app-")?;
+    (version.starts_with(|c: char| c.is_ascii_digit()) && !root.is_empty()).then(|| (root.to_string(), name.to_string()))
+}
+
+/// Whether a pin's program `pin` is the window's program `win`: the same
+/// file, or the same self-updating app in another version folder, or its
+/// updater (what its shortcuts start).
+fn same_program(pin: &str, win: &str) -> bool {
+    if same(pin, win) {
+        return true;
+    }
+    let Some((root, name)) = versioned(win) else { return false };
+    match versioned(pin) {
+        Some((r, n)) => r == root && n == name,
+        None => pin.to_lowercase().rsplit_once('\\').is_some_and(|(r, file)| file == "update.exe" && r == root),
+    }
 }
 
 /// The group an unpinned window joins.
@@ -109,6 +175,11 @@ pub struct TaskList {
     /// The order the person gave unpinned apps (group keys); the rest
     /// follow as they arrive.
     order: Vec<String>,
+    /// Unpinned apps in the order they first showed: an app keeps its
+    /// place while it has a window, whichever of them closes.
+    arrived: Vec<String>,
+    /// Apps whose last window went, and when; they keep their place a moment.
+    gone: Vec<(String, Instant)>,
     groups: Vec<Group>,
 }
 
@@ -124,13 +195,39 @@ impl TaskList {
 
     /// Adds or updates a window; whether anything changed.
     pub fn upsert(&mut self, w: TaskWindow) -> bool {
-        match self.windows.iter_mut().find(|x| x.hwnd == w.hwnd) {
-            Some(old) if *old == w => return false,
-            Some(old) => *old = w,
+        match self.windows.iter().position(|x| x.hwnd == w.hwnd) {
+            Some(i) if self.windows[i] == w => return false,
+            Some(i) => {
+                let (old, new) = (window_key(&self.windows[i]), window_key(&w));
+                self.windows[i] = w;
+                self.rename(&old, &new);
+            }
             None => self.windows.push(w),
         }
         self.rebuild();
         true
+    }
+
+    /// An app's id came (or changed) after its window did: its place goes
+    /// with it, unless another window still goes by the old one.
+    fn rename(&mut self, old: &str, new: &str) {
+        if old == new || self.windows.iter().any(|w| window_key(w) == old) {
+            return;
+        }
+        for list in [&mut self.order, &mut self.arrived] {
+            if !list.iter().any(|k| k == new)
+                && let Some(k) = list.iter_mut().find(|k| *k == old)
+            {
+                *k = new.to_string();
+            }
+        }
+    }
+
+    /// Forgets the places of apps gone longer than `KEEP_PLACE` by `now`.
+    pub fn forget_gone(&mut self, now: Instant) {
+        let (gone, kept): (Vec<_>, Vec<_>) = self.gone.drain(..).partition(|(_, at)| now.duration_since(*at) > KEEP_PLACE);
+        self.gone = kept;
+        self.arrived.retain(|k| !gone.iter().any(|(g, _)| g == k));
     }
 
     pub fn remove(&mut self, hwnd: isize) -> bool {
@@ -218,7 +315,7 @@ impl TaskList {
             .map(|(i, p)| Group { key: pin_key(i, p), pin: Some(i), windows: Vec::new(), flashing: false })
             .collect();
         for w in &self.windows {
-            if let Some(i) = self.pins.iter().position(|p| matches_pin(w, p)) {
+            if let Some(i) = pin_for(&self.pins, w) {
                 groups[i].windows.push(w.hwnd);
                 continue;
             }
@@ -228,10 +325,29 @@ impl TaskList {
                 None => groups.push(Group { key, pin: None, windows: vec![w.hwnd], flashing: false }),
             }
         }
-        let place = |g: &Group| self.order.iter().position(|k| *k == g.key).unwrap_or(usize::MAX);
-        groups.sort_by_key(|g| g.pin.map_or((1, place(g)), |p| (0, p)));
+        self.note_arrivals(&groups);
+        let place = |list: &[String], g: &Group| list.iter().position(|k| *k == g.key).unwrap_or(usize::MAX);
+        groups.sort_by_key(|g| g.pin.map_or((1, place(&self.order, g), place(&self.arrived, g)), |p| (0, p, 0)));
         self.groups = groups;
         self.mark_flashing();
+    }
+
+    /// Keeps `arrived` up to date with the unpinned apps in `groups`.
+    fn note_arrivals(&mut self, groups: &[Group]) {
+        let now = Instant::now();
+        self.forget_gone(now);
+        let here = |k: &String| groups.iter().any(|g| g.pin.is_none() && g.key == *k);
+        self.gone.retain(|(k, _)| !here(k));
+        for k in &self.arrived {
+            if !here(k) && !self.gone.iter().any(|(g, _)| g == k) {
+                self.gone.push((k.clone(), now));
+            }
+        }
+        for g in groups.iter().filter(|g| g.pin.is_none()) {
+            if !self.arrived.contains(&g.key) {
+                self.arrived.push(g.key.clone());
+            }
+        }
     }
 
     fn mark_flashing(&mut self) {
@@ -294,6 +410,8 @@ pub enum ShellEvent {
     /// Its title or icon changed.
     Redraw(isize),
     Flash(isize),
+    /// The keyboard language changed.
+    Language,
 }
 
 /// Maps a shell hook code (`HSHELL_*`) and its lParam.
@@ -302,12 +420,14 @@ pub fn shell_event(code: usize, lparam: isize) -> Option<ShellEvent> {
     const DESTROYED: usize = 2;
     const ACTIVATED: usize = 4;
     const REDRAW: usize = 6;
+    const LANGUAGE: usize = 8;
     const HIGH_BIT: usize = 0x8000;
     match code {
         CREATED => Some(ShellEvent::Created(lparam)),
         DESTROYED => Some(ShellEvent::Destroyed(lparam)),
         ACTIVATED | 0x8004 => Some(ShellEvent::Activated((lparam != 0).then_some(lparam))),
         REDRAW => Some(ShellEvent::Redraw(lparam)),
+        LANGUAGE => Some(ShellEvent::Language),
         c if c == REDRAW | HIGH_BIT => Some(ShellEvent::Flash(lparam)),
         _ => None,
     }
@@ -323,6 +443,78 @@ mod tests {
 
     fn pin_exe(exe: &str) -> PinKeys {
         PinKeys { aumid: None, exe: Some(exe.into()) }
+    }
+
+    #[test]
+    fn a_web_app_gets_its_own_button_beside_its_browser_pin() {
+        let chrome = r"C:\Program Files\Google\Chrome\Application\chrome.exe";
+        let pin = PinKeys { aumid: Some("Chrome".into()), exe: Some(chrome.into()) };
+        assert!(matches_pin(&w(1, chrome, Some("Chrome")), &pin));
+        assert!(!matches_pin(&w(2, chrome, Some("Chrome._crx_abcdefghijklmnop")), &pin));
+        // Edge's web apps too, and a pin with only the program.
+        let edge = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe";
+        assert!(!matches_pin(&w(3, edge, Some("MSEdge._crx_abcdefghijklmnop")), &pin_exe(edge)));
+        assert!(matches_pin(&w(4, edge, None), &pin_exe(edge)));
+        assert!(is_web_app("Chrome._crx_abc") && !is_web_app("Chrome"));
+    }
+
+    fn keys(t: &TaskList) -> Vec<String> {
+        t.groups().iter().map(|g| g.key.clone()).collect()
+    }
+
+    #[test]
+    fn an_app_keeps_its_place_when_its_first_window_closes() {
+        let mut t = TaskList::new();
+        t.upsert(w(1, "code.exe", None));
+        t.upsert(w(2, "opera.exe", None));
+        t.upsert(w(3, "code.exe", None));
+        t.remove(1);
+        assert_eq!(keys(&t), ["code.exe", "opera.exe"]);
+    }
+
+    #[test]
+    fn an_app_keeps_its_place_when_its_id_comes_later() {
+        let mut t = TaskList::new();
+        t.upsert(w(1, "code.exe", None));
+        t.upsert(w(2, "opera.exe", None));
+        t.upsert(w(1, "code.exe", Some("Microsoft.VSCode")));
+        assert_eq!(keys(&t), ["microsoft.vscode", "opera.exe"]);
+    }
+
+    #[test]
+    fn a_window_hidden_for_a_moment_comes_back_to_its_place() {
+        let mut t = TaskList::new();
+        t.upsert(w(1, "code.exe", None));
+        t.upsert(w(2, "opera.exe", None));
+        t.remove(1);
+        t.upsert(w(1, "code.exe", None));
+        assert_eq!(keys(&t), ["code.exe", "opera.exe"]);
+    }
+
+    #[test]
+    fn an_app_opened_again_later_goes_last() {
+        let mut t = TaskList::new();
+        t.upsert(w(1, "code.exe", None));
+        t.upsert(w(2, "opera.exe", None));
+        t.remove(1);
+        t.forget_gone(Instant::now() + KEEP_PLACE + Duration::from_millis(1));
+        t.upsert(w(3, "code.exe", None));
+        assert_eq!(keys(&t), ["opera.exe", "code.exe"]);
+    }
+
+    #[test]
+    fn an_app_that_updates_itself_into_version_folders_stays_one_button() {
+        let win = |exe: &str| w(1, exe, None);
+        let discord = r"C:\Users\u\AppData\Local\Discord\app-1.0.9213\Discord.exe";
+        // A shortcut pin points at the app's updater, beside the version folders.
+        assert!(matches_pin(&win(discord), &pin_exe(r"C:\Users\u\AppData\Local\Discord\Update.exe")));
+        // A pin made from an older version's window.
+        assert!(matches_pin(&win(discord), &pin_exe(r"C:\Users\u\AppData\Local\Discord\app-1.0.9100\Discord.exe")));
+        // Another app in that folder, or another app's updater, is not it.
+        assert!(!matches_pin(&win(discord), &pin_exe(r"C:\Users\u\AppData\Local\Discord\app-1.0.9100\Helper.exe")));
+        assert!(!matches_pin(&win(discord), &pin_exe(r"C:\Users\u\AppData\Local\Slack\Update.exe")));
+        // A folder merely named like that elsewhere doesn't join apps.
+        assert!(!matches_pin(&win(r"C:\Tools\app-1\Discord.exe"), &pin_exe(r"C:\Other\app-2\Discord.exe")));
     }
 
     #[test]
@@ -457,6 +649,62 @@ mod tests {
     }
 
     #[test]
+    fn sites_and_profiles_with_their_own_app_id_leave_the_browsers_pin() {
+        let edge = PinKeys { aumid: Some("MSEdge".into()), exe: Some("C:\\Edge\\msedge.exe".into()) };
+        let site = w(1, "C:\\Edge\\msedge.exe", Some("Facebook.Facebook_8xx8rvfyw5nnt!App"));
+        let browser = w(2, "C:\\Edge\\msedge.exe", Some("MSEdge"));
+        let unnamed = w(3, "C:\\Edge\\msedge.exe", None);
+        assert!(!matches_pin(&site, &edge));
+        assert!(matches_pin(&browser, &edge) && matches_pin(&unnamed, &edge));
+        // A pin known only by its program still takes the browser's windows.
+        assert!(matches_pin(&site, &pin_exe("c:\\edge\\msedge.exe")));
+    }
+
+    #[test]
+    fn a_browser_pin_with_an_install_suffix_keeps_the_main_window() {
+        // The shortcut Windows pins names Chrome with its install's suffix;
+        // the main window names plain "Chrome", a profile names its folder.
+        let chrome = "C:\\Chrome\\chrome.exe";
+        let pin = PinKeys { aumid: Some("Chrome.4UHTGCWOR3VV7MKULKS7T7ESNE".into()), exe: Some(chrome.into()) };
+        assert!(matches_pin(&w(1, chrome, Some("Chrome")), &pin));
+        assert!(!matches_pin(&w(2, chrome, Some("Chrome.UserData.Profile5")), &pin));
+        // A pinned profile doesn't take the main window.
+        let profile = PinKeys { aumid: Some("Chrome.UserData.Profile5".into()), exe: Some(chrome.into()) };
+        assert!(!matches_pin(&w(3, chrome, Some("Chrome")), &profile));
+        let mut t = TaskList::new();
+        t.set_pins(vec![pin]);
+        t.upsert(w(1, chrome, Some("Chrome")));
+        t.upsert(w(2, chrome, Some("Chrome.UserData.Profile5")));
+        let g = t.groups();
+        assert_eq!((g.len(), g[0].windows.clone()), (2, vec![1]));
+    }
+
+    #[test]
+    fn each_chrome_profile_gets_a_button_of_its_own() {
+        let mut t = TaskList::new();
+        let chrome = "C:\\Chrome\\chrome.exe";
+        t.set_pins(vec![PinKeys { aumid: Some("Chrome".into()), exe: Some(chrome.into()) }]);
+        t.upsert(w(1, chrome, Some("Chrome")));
+        t.upsert(w(2, chrome, Some("Chrome.UserData.Profile 1")));
+        t.upsert(w(3, chrome, Some("Chrome.UserData.Profile 2")));
+        t.upsert(w(4, chrome, Some("Chrome.UserData.Profile 1")));
+        let g = t.groups();
+        assert_eq!(g.len(), 3);
+        assert_eq!((g[0].pin, g[0].windows.clone()), (Some(0), vec![1]));
+        assert_eq!(g[1].windows, vec![2, 4]);
+        assert_eq!(g[2].windows, vec![3]);
+    }
+
+    #[test]
+    fn a_window_joins_the_pin_of_its_app_id_before_one_of_its_program() {
+        let mut t = TaskList::new();
+        t.set_pins(vec![pin_exe("C:\\Edge\\msedge.exe"), PinKeys { aumid: Some("Site!App".into()), exe: None }]);
+        t.upsert(w(1, "C:\\Edge\\msedge.exe", Some("Site!App")));
+        assert_eq!(t.groups()[1].windows, vec![1]);
+        assert!(t.groups()[0].windows.is_empty());
+    }
+
+    #[test]
     fn shell_hook_codes_map_to_events() {
         assert_eq!(shell_event(1, 9), Some(ShellEvent::Created(9)));
         assert_eq!(shell_event(2, 9), Some(ShellEvent::Destroyed(9)));
@@ -465,6 +713,8 @@ mod tests {
         assert_eq!(shell_event(6, 9), Some(ShellEvent::Redraw(9)));
         assert_eq!(shell_event(0x8006, 9), Some(ShellEvent::Flash(9)));
         assert_eq!(shell_event(12, 9), None);
+        // HSHELL_LANGUAGE: the keyboard language changed.
+        assert_eq!(shell_event(8, 9), Some(ShellEvent::Language));
     }
 
     #[test]

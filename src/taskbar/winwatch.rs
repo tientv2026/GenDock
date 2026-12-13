@@ -5,10 +5,11 @@
 
 use std::cell::Cell;
 
-use windows::Win32::Foundation::{CloseHandle, ERROR_SUCCESS, HWND, LPARAM, PROPERTYKEY, WPARAM};
+use windows::Win32::Foundation::{CloseHandle, ERROR_SUCCESS, HWND, LPARAM, PROPERTYKEY, RECT, WPARAM};
 use windows::Win32::Storage::Packaging::Appx::GetApplicationUserModelId;
 use windows::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
 use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
+use windows::Win32::UI::Input::KeyboardAndMouse::{VK_ESCAPE, VK_LWIN};
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows::Win32::UI::Shell::PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow};
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -16,13 +17,14 @@ use windows::Win32::UI::WindowsAndMessaging::{
     GW_OWNER, GWL_EXSTYLE, GetAncestor, GetClassNameW, GetForegroundWindow, GetPropW, GetWindow, GetWindowLongPtrW,
     GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible, OBJID_WINDOW, PostMessageW,
     IsIconic, RegisterShellHookWindow, RegisterWindowMessageW, SW_MINIMIZE, SW_RESTORE, SetForegroundWindow, ShowWindow,
-    SwitchToThisWindow, WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WM_CLOSE, WS_EX_APPWINDOW, WS_EX_NOACTIVATE,
+    GetWindowRect, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos, SwitchToThisWindow, WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WM_CLOSE, WS_EX_APPWINDOW, WS_EX_NOACTIVATE,
     WS_EX_TOOLWINDOW,
 };
 use windows::core::{BOOL, PWSTR, w};
 
 use super::tasks::{TaskWindow, WinFacts, counts_as_task};
 use crate::events::WM_APP_TASKS;
+use crate::layout::RectI;
 use crate::taskmgr::sys::exe_path;
 
 /// `PKEY_AppUserModel_ID` (propkey.h), the app a window belongs to.
@@ -168,10 +170,92 @@ pub fn activate(h: isize) {
         if IsIconic(hwnd).as_bool() {
             let _ = ShowWindow(hwnd, SW_RESTORE);
         }
-        if !SetForegroundWindow(hwnd).as_bool() {
+        if SetForegroundWindow(hwnd).as_bool() {
+            return;
+        }
+        // With Start or Search open Windows refuses to hand the foreground
+        // over (nothing else gets past that), and SwitchToThisWindow then only
+        // flashes the button. Closing the panel first lets the switch through.
+        let Some(panel) = shell_panel_in_front() else {
+            SwitchToThisWindow(hwnd, true);
+            return;
+        };
+        let front = GetForegroundWindow();
+        crate::controls::system::send_keys(&[VK_ESCAPE.0]);
+        let closed = wait_until(|| GetForegroundWindow() != front);
+        let done = SetForegroundWindow(hwnd).as_bool();
+        crate::log::debug(&format!("taskbar: activate past {panel:?}; closed {closed}; done {done}"));
+        if !done {
             SwitchToThisWindow(hwnd, true);
         }
     }
+}
+
+/// Start and Search, Windows' own panels that hold on to the foreground.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ShellPanel {
+    Start,
+    Search,
+}
+
+/// The panel a program path belongs to.
+fn panel_of_exe(path: &str) -> Option<ShellPanel> {
+    let name = path.rsplit(['\\', '/']).next()?.to_ascii_lowercase();
+    match name.as_str() {
+        "startmenuexperiencehost.exe" => Some(ShellPanel::Start),
+        "searchhost.exe" => Some(ShellPanel::Search),
+        _ => None,
+    }
+}
+
+/// Start or Search, when one of them is the window in front.
+pub fn shell_panel_in_front() -> Option<ShellPanel> {
+    let front = unsafe { GetForegroundWindow() };
+    if front.is_invalid() {
+        return None;
+    }
+    let mut pid = 0u32;
+    unsafe { GetWindowThreadProcessId(front, Some(&mut pid)) };
+    panel_of_exe(&exe_path(pid)?)
+}
+
+/// Opens Windows' Search straight away, as Windows' own button does. Placed
+/// for Windows' hidden taskbar it would cover the dock; the dock moves it
+/// clear when it comes to the front (`lift_search`).
+pub fn open_search() {
+    crate::controls::system::send_keys(&[VK_LWIN.0, u16::from(b'S')]);
+}
+
+/// Moves Search, when it is in front, to `spot` (its new top-left, physical
+/// px). Windows keeps it there the next times it opens.
+pub fn move_search(spot: impl FnOnce(RectI) -> Option<(i32, i32)>) {
+    if shell_panel_in_front() != Some(ShellPanel::Search) {
+        return;
+    }
+    unsafe {
+        let front = GetForegroundWindow();
+        let mut r = RECT::default();
+        if GetWindowRect(front, &mut r).is_err() {
+            return;
+        }
+        let Some((x, y)) = spot(RectI { left: r.left, top: r.top, right: r.right, bottom: r.bottom }) else { return };
+        if let Err(e) = SetWindowPos(front, None, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE) {
+            crate::log::debug(&format!("taskbar: search stays where it is: {e}"));
+        }
+    }
+}
+
+/// Polls `done` for a short while; true once it holds.
+fn wait_until(mut done: impl FnMut() -> bool) -> bool {
+    const STEP: std::time::Duration = std::time::Duration::from_millis(15);
+    const TRIES: u32 = 40;
+    for _ in 0..TRIES {
+        if done() {
+            return true;
+        }
+        std::thread::sleep(STEP);
+    }
+    done()
 }
 
 pub fn minimize(h: isize) {
@@ -288,4 +372,12 @@ mod tests {
         assert_eq!(process_aumid(0), None);
         assert_eq!(process_aumid(u32::MAX), None);
     }
+
+    #[test]
+    fn start_and_search_are_told_apart_by_their_program() {
+        assert_eq!(panel_of_exe(r"C:\Windows\SystemApps\Microsoft.Windows.StartMenuExperienceHost_cw5n1h2txyewy\StartMenuExperienceHost.exe"), Some(ShellPanel::Start));
+        assert_eq!(panel_of_exe(r"C:\Windows\SystemApps\MicrosoftWindows.Client.CBS_cw5n1h2txyewy\SearchHost.exe"), Some(ShellPanel::Search));
+        assert_eq!(panel_of_exe(r"C:\Windows\explorer.exe"), None);
+    }
+
 }

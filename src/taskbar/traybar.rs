@@ -15,7 +15,7 @@ use super::tray::click::{TrayClick, post_click};
 use super::tray::host::Icon;
 use super::tray::parse::TrayId;
 use super::tray::settings::{self, IconSetting};
-use super::tray::{is_mic_sign, sign_page, split_icons};
+use super::tray::{in_order, is_mic_sign, order_key, sign_page, split_icons};
 use super::{Host, clock, icons};
 use crate::layout::RectI;
 use crate::log;
@@ -59,6 +59,20 @@ fn point(lp: LPARAM) -> (i32, i32) {
 }
 
 impl Host {
+    /// Tray icon `from`, on the dock or (`in_more`) in the "^" flyout,
+    /// dragged to where icon `to` is.
+    pub(super) fn move_tray_icon(&mut self, in_more: bool, from: usize, to: usize) {
+        let keys = |v: &[Icon]| v.iter().map(order_key).collect::<Vec<String>>();
+        let (dock, more) = (keys(&self.tray_view.shown), keys(&self.tray_view.more));
+        let len = if in_more { more.len() } else { dock.len() };
+        if from == to || from >= len || to >= len {
+            return;
+        }
+        self.cfg.tray_order = super::drag::tray_order_after(&dock, &more, &self.cfg.tray_order, in_more, from, to);
+        self.refresh_tray();
+        self.refresh_overflow();
+    }
+
     /// Windows' choice of icons may have changed (the person was just in
     /// Settings): read it again, and redraw if the dock's icons change.
     pub(super) fn recheck_tray_settings(&mut self) {
@@ -99,6 +113,8 @@ impl Host {
         }
         let s = &view.settings;
         let (shown, more) = split_icons(&all, |i| settings::is_promoted(s, guid_of(i.id), i.uid, &i.exe));
+        let shown = in_order(shown, &self.cfg.tray_order);
+        let more = in_order(more, &self.cfg.tray_order);
         view.mic_use = shown.iter().find(|i| is_mic_sign(i.id)).map(|i| i.tip.clone());
         view.shown = shown;
         view.more = more;
@@ -266,10 +282,12 @@ impl Host {
     /// Keeps an open "^" flyout in step with the icons.
     pub(super) fn refresh_overflow(&mut self) {
         let Some(f) = self.flyout.as_ref().filter(|f| f.flyout.kind == FlyoutKind::TrayOverflow) else { return };
-        let ids = |v: &[Icon]| v.iter().map(|i| i.id).collect::<Vec<_>>();
+        // The same icons, in any order: drawn again in place (a drag in it
+        // goes on).
+        let ids = |v: &[Icon]| v.iter().map(|i| i.id).collect::<HashSet<_>>();
         if self.tray_view.more.is_empty() {
             self.close_flyout();
-        } else if ids(&f.tray) == ids(&self.tray_view.more) {
+        } else if f.tray.len() == self.tray_view.more.len() && ids(&f.tray) == ids(&self.tray_view.more) {
             let mut open = self.flyout.take();
             if let Some(o) = open.as_mut() {
                 o.tray = self.tray_view.more.clone();
@@ -329,11 +347,26 @@ impl Host {
                 (Some(_), _) => tr("Microphone in use").into(),
                 _ => tr("Microphone").into(),
             },
+            BarHit::Lang => tr("Keyboard language").into(),
             BarHit::Battery => String::new(),
+            // While its speed shows, that is the tip.
+            BarHit::Net if self.speed.is_some() => return,
+            BarHit::Net => self.speed_tip(None),
+            BarHit::Sound => sound_tip(),
+            BarHit::Quick => tr("Quick settings").into(),
             BarHit::Desktop => tr("Show desktop").into(),
         };
         let Some(anchor) = self.bars[i].part_on_screen(part) else { return };
         let mon = self.bars[i].monitor.clone();
         self.tip.show(&self.dev, &self.text, &self.theme, &text, anchor, &mon, self.side);
+    }
+}
+
+/// "Volume 45%", or "Muted".
+fn sound_tip() -> String {
+    match crate::controls::audio::Audio::new().ok().and_then(|a| a.volume()) {
+        Some((_, true)) => tr("Muted").into(),
+        Some((level, false)) => format!("{} {}%", tr("Volume"), (level * 100.0).round() as u8),
+        None => tr("Sound").into(),
     }
 }
