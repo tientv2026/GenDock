@@ -705,3 +705,11 @@ Start on the dock	Start auf dem Dock
 Off: the Windows key still opens Start	Aus: Die Windows-Taste öffnet Start weiterhin
 Todo	Aufgaben
 {} done	{} erledigt
+
+# GenDock
+Every year on {} of the lunar calendar	Jedes Jahr am {} des Mondkalenders
+Lunar {}	Mond {}
+Lunar calendar	Mondkalender
+Lunar dates and Vietnam's holidays. Type a yearly day like: Giỗ ông nội 16/11 âm	Mondtage und Feiertage Vietnams. Ein jährlicher Tag wird so getippt: Giỗ ông nội 16/11 âm
+A note before the new and full moon	Hinweis vor Neumond und Vollmond
+The day before the 1st and 15th of each lunar month	Am Tag vor dem 1. und 15. jedes Mondmonats

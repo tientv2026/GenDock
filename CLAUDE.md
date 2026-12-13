@@ -340,6 +340,19 @@ When trying things in the running app on somebody's PC:
   lists are read on threads of their own, a switch is waited for (`until`), and
   the panel skips states from before its last click (`is_old`).
 
+## GenDock's own features
+
+Not in PixelPerch. Upstream is merged in now and then, so each lives in files
+of its own, and the existing files only call it.
+
+- **Lunar calendar** (`calendar/lunar.rs`): pure, no crate imports, so
+  `rustc --edition 2024 --test src/calendar/lunar.rs` tests it on any OS. Hồ
+  Ngọc Đức's method in UTC+7; its month starts match an ephemeris for
+  1990..2060. `[calendar] lunar`, `moon_notes`, `lunar_days`. Lunar days and
+  Tết become ordinary reminders at 8:00 the day before (`remind_lunar` in
+  `calendar/panel.rs`); `data\lunar-told.json` keeps which were added, so a
+  removed one stays removed.
+
 ## Calendars by link
 
 `calendar/ics.rs` reads iCalendar files (repeats by the `rrule` crate; zones by

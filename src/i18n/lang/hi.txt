@@ -705,3 +705,11 @@ Start on the dock	डॉक पर Start
 Off: the Windows key still opens Start	बंद: Windows कुंजी से Start अब भी खुलता है
 Todo	कार्य सूची
 {} done	{} पूरे
+
+# GenDock
+Every year on {} of the lunar calendar	हर साल चंद्र कैलेंडर के {} को
+Lunar {}	चंद्र {}
+Lunar calendar	चंद्र कैलेंडर
+Lunar dates and Vietnam's holidays. Type a yearly day like: Giỗ ông nội 16/11 âm	चंद्र तिथियाँ और वियतनाम के त्योहार। सालाना दिन ऐसे लिखें: Giỗ ông nội 16/11 âm
+A note before the new and full moon	अमावस्या और पूर्णिमा से पहले सूचना
+The day before the 1st and 15th of each lunar month	हर चंद्र माह की पहली और 15वीं तिथि से एक दिन पहले

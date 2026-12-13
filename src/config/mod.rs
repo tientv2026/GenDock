@@ -339,11 +339,17 @@ pub struct AiApp {
 pub struct CalendarCfg {
     /// A note on the island shortly before a followed calendar's events.
     pub notes: bool,
+    /// Lunar dates and Vietnam's holidays in the month (`calendar/lunar.rs`).
+    pub lunar: bool,
+    /// A reminder the day before mùng 1 and rằm.
+    pub moon_notes: bool,
+    /// Yearly lunar days such as a giỗ: "16/11 Giỗ ông nội".
+    pub lunar_days: Vec<String>,
 }
 
 impl Default for CalendarCfg {
     fn default() -> Self {
-        Self { notes: true }
+        Self { notes: true, lunar: true, moon_notes: true, lunar_days: Vec::new() }
     }
 }
 

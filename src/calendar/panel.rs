@@ -8,10 +8,12 @@ use windows::Win32::UI::WindowsAndMessaging::MB_ICONINFORMATION;
 
 use super::dates::{Day, Month, distance, week_start};
 use super::feeds;
+use super::lunar::{self, Holiday};
 use super::ics::Event;
 use super::remind::{self, Reminder, Reminders, when_text};
 use super::words::{self, DAY_MIN, Why};
 use crate::config::{Rgba, data_dir};
+use crate::kept;
 use crate::events::{AppEvent, EventSender};
 use crate::layout::RectF;
 use crate::panels::{Ctx, Panel, PanelId, StripIndicator};
@@ -60,6 +62,8 @@ pub enum CalAction {
     Write,
     /// The one at this time, with these words.
     Remove(i64, String),
+    /// A yearly lunar day of the user's, by its name.
+    Forget(String),
 }
 
 pub struct CalendarPanel {
@@ -77,6 +81,9 @@ pub struct CalendarPanel {
     /// The day's column as drawn last.
     day_area: RectF,
     popups: Vec<PopupKind>,
+    /// Lunar days already put among the reminders, so that one the user
+    /// removed doesn't come back; None until read.
+    told: Option<Vec<String>>,
 }
 
 impl CalendarPanel {
@@ -94,18 +101,84 @@ impl CalendarPanel {
             over_day: false,
             day_area: RectF::default(),
             popups: Vec::new(),
+            told: None,
         }
     }
 
     /// They are waited for from the start, whether the tab is opened or not.
     pub fn new(tx: &EventSender) -> Self {
         feeds::start(tx.clone());
-        CalendarPanel { reminders: Reminders::load(data_dir().join("reminders.json"), Some(tx.clone())), ..Self::bare() }
+        let mut c = CalendarPanel { reminders: Reminders::load(data_dir().join("reminders.json"), Some(tx.clone())), ..Self::bare() };
+        c.told = Some(kept::load(&data_dir().join("lunar-told.json")));
+        c.remind_lunar(remind::now());
+        c
+    }
+
+    /// Puts the coming days of the lunar calendar among the reminders, to be
+    /// said at 8:00 the day before (or now, when that is over), each once.
+    fn remind_lunar(&mut self, now: i64) {
+        let Some(told) = self.told.as_mut() else { return };
+        let today = now.div_euclid(DAY_MIN);
+        let mut changed = false;
+        for (day, what) in lunar::coming_now(today + 1, LUNAR_AHEAD, lunar::moon_notes()) {
+            let key = format!("{day} {what}");
+            if told.contains(&key) {
+                continue;
+            }
+            let at = ((day - 1) * DAY_MIN + LUNAR_NOTE_AT).max(now + 1);
+            if self.reminders.add(&format!("{}: {what}", tr("Tomorrow")), at) {
+                told.push(key);
+                changed = true;
+            }
+        }
+        // Only what is still to come needs remembering.
+        let before = told.len();
+        told.retain(|k| k.split_once(' ').and_then(|(d, _)| d.parse::<i64>().ok()).is_some_and(|d| d >= today));
+        if (changed || told.len() != before)
+            && let Err(e) = kept::save(&data_dir().join("lunar-told.json"), told)
+        {
+            crate::log::debug(&format!("keeping the lunar notes failed: {e}"));
+        }
+    }
+
+    /// Typed "Giỗ ông nội 16/11 âm": kept in the config as a yearly lunar day.
+    fn add_lunar_day(&mut self, day: &lunar::MyDay) {
+        let mut days: Vec<String> = lunar::mine().iter().map(lunar::my_day_text).collect();
+        days.push(lunar::my_day_text(day));
+        self.save_lunar_days(&days);
+        self.field.text.clear();
+        // Its next day is shown.
+        let today = Day::today().number();
+        let year = lunar::of(today).year;
+        if let Some(next) = [year, year + 1].into_iter().filter_map(|y| lunar::in_year(y, day.month, day.day)).find(|d| *d >= today) {
+            self.go_to(Day::from_number(next));
+        }
+    }
+
+    fn forget_lunar_day(&mut self, name: &str) {
+        let days: Vec<String> = lunar::mine().iter().filter(|d| d.name != name).map(lunar::my_day_text).collect();
+        self.save_lunar_days(&days);
+    }
+
+    /// Written to config.toml, which is read again by itself; set at once too
+    /// so that the tab shows it now.
+    fn save_lunar_days(&mut self, days: &[String]) {
+        match crate::settings::edit::save_key("calendar", "lunar_days", &crate::settings::edit::toml_array(days)) {
+            Ok(cfg) => lunar::set(cfg.calendar.lunar, cfg.calendar.moon_notes, &cfg.calendar.lunar_days),
+            Err(e) => crate::log::debug(&format!("keeping the lunar days failed: {e}")),
+        }
+        self.remind_lunar(remind::now());
     }
 
     /// Enter: the reminder is set, and its day shown. Otherwise the words
     /// stay, with what is missing below them.
     fn set_reminder(&mut self, now: i64) {
+        if lunar::shown()
+            && let Some(day) = lunar::read_typed(&self.field.text)
+        {
+            self.add_lunar_day(&day);
+            return;
+        }
         let Ok((what, at)) = words::read(&self.field.text, self.picked, now) else { return };
         if self.reminders.add(&what, at) {
             self.field.text.clear();
@@ -146,14 +219,21 @@ impl CalendarPanel {
         let side = RectF { x: r.x + nw + 10.0, w: r.w - nw - 10.0, ..r };
         p.text(&d.text("dddd"), RectF { h: 20.0, ..side }, &line(14.5, 600, theme.accent));
         p.text(&format!("{}  ·  {}", distance(d, today), trf("W{}", &[&d.week()])), RectF { y: r.y + 19.0, h: 17.0, ..side }, &line(12.0, 400, theme.subtext));
-        p.text(&clock_text().0, RectF { y: r.y + 35.0, h: 19.0, ..side }, &line(13.5, 600, theme.text));
+        if lunar::shown() {
+            let l = lunar::of(d.number());
+            let text = format!("{}  ·  {}", trf("Lunar {}", &[&lunar::short(l)]), lunar::day_name(d.number()));
+            p.text(&text, RectF { y: r.y + 35.0, h: 19.0, ..side }, &TextStyle { ellipsis: true, ..line(12.5, 600, LUNAR) });
+        } else {
+            p.text(&clock_text().0, RectF { y: r.y + 35.0, h: 19.0, ..side }, &line(13.5, 600, theme.text));
+        }
     }
 
     fn draw_reminders(&mut self, p: &mut Painter, r: RectF, hits: &mut Vec<HitRegion>) {
         let theme = p.theme.clone();
         let of_day = self.reminders.on(self.picked);
         let events = feeds::on(self.picked);
-        if of_day.is_empty() && events.is_empty() {
+        let days = lunar::holidays_on(self.picked.number());
+        if of_day.is_empty() && events.is_empty() && days.is_empty() {
             let st = TextStyle { size: 12.0, color: theme.subtext, ..TextStyle::default() };
             let next = self.reminders.next().next().map(|n| (when_text(n.at, remind::now()), n.what.clone()));
             p.text(tr("Nothing on this day"), RectF { h: 20.0, ..r }, &st);
@@ -163,7 +243,7 @@ impl CalendarPanel {
             }
             return;
         }
-        let mut items: Vec<Item> = events.into_iter().map(|(c, e)| Item::Event(c, e)).chain(of_day.iter().map(|one| Item::Mine(one))).collect();
+        let mut items: Vec<Item> = days.into_iter().map(Item::Day).chain(events.into_iter().map(|(c, e)| Item::Event(c, e))).chain(of_day.iter().map(|one| Item::Mine(one))).collect();
         items.sort_by_key(Item::order);
         let rows: Vec<Option<Row>> = items.iter().map(|i| if let Item::Mine(one) = i { Some(Row::of(p, one, r.w)) } else { None }).collect();
         let heights: Vec<f32> = rows.iter().map(|w| w.as_ref().map_or(ROW_H, |w| w.h)).collect();
@@ -180,6 +260,18 @@ impl CalendarPanel {
                     hits.push(HitRegion { rect: x, action: Action::Cal(CalAction::Remove(one.at, one.what.clone())), drag: false });
                 }
                 (Item::Event(colour, e), _) => draw_event(p, at, *colour, e, self.picked),
+                (Item::Day(h), _) => {
+                    let title = Event { title: h.name.clone(), start: 0, end: 0, all_day: true };
+                    let colour = if h.mine { MY_DAY } else { LUNAR };
+                    if h.mine {
+                        let x = RectF { x: r.x + r.w - 22.0, w: 22.0, h: ROW_H, ..at };
+                        p.icon(GLYPH_REMOVE, x, 9.0, theme.subtext);
+                        hits.push(HitRegion { rect: x, action: Action::Cal(CalAction::Forget(h.name.clone())), drag: false });
+                        draw_event(p, RectF { w: r.w - 24.0, ..at }, colour, &title, self.picked);
+                    } else {
+                        draw_event(p, at, colour, &title, self.picked);
+                    }
+                }
                 (Item::Mine(_), None) => {}
             }
             y += h;
@@ -203,6 +295,11 @@ impl CalendarPanel {
     fn understood(&self, now: i64) -> Option<(String, bool)> {
         if !self.field.active() || self.field.text.trim().is_empty() {
             return None;
+        }
+        if lunar::shown()
+            && let Some(day) = lunar::read_typed(&self.field.text)
+        {
+            return Some((format!("{}  ·  Enter", trf("Every year on {} of the lunar calendar", &[&format!("{}/{}", day.day, day.month)])), true));
         }
         Some(match words::read(&self.field.text, self.picked, now) {
             Ok((_, at)) => (format!("{}  ·  Enter", when_text(at, now)), true),
@@ -256,24 +353,50 @@ impl CalendarPanel {
             };
             let weight = if *d == today || *d == self.picked { 700 } else { 400 };
             let mine = self.reminders.on(*d).iter().any(|r| !r.said).then_some(theme.accent);
-            let dots: Vec<Rgba> = mine.into_iter().chain(feeds::colours_on(*d)).take(MOST_DOTS).collect();
+            let days = lunar::holidays_on(d.number());
+            let noted = days.iter().map(|h| if h.mine { MY_DAY } else { LUNAR }).next();
+            let dots: Vec<Rgba> = mine.into_iter().chain(noted).chain(feeds::colours_on(*d)).take(MOST_DOTS).collect();
             let dots: Vec<Rgba> = if *d == today { dots.iter().map(|_| on_accent(theme.accent)).collect() } else { dots };
-            for (k, c) in dots.iter().enumerate() {
-                let x = cell.x + cw / 2.0 + (k as f32 - (dots.len() as f32 - 1.0) / 2.0) * DOT_GAP;
-                p.circle(x, mark.y + MARK - 3.5, 1.8, *c);
+            let number = TextStyle { size: 12.0, weight, color, align: Align::Center, ..TextStyle::default() };
+            if !lunar::shown() {
+                for (k, c) in dots.iter().enumerate() {
+                    let x = cell.x + cw / 2.0 + (k as f32 - (dots.len() as f32 - 1.0) / 2.0) * DOT_GAP;
+                    p.circle(x, mark.y + MARK - 3.5, 1.8, *c);
+                }
+                p.text(&d.day.to_string(), cell, &number);
+            } else {
+                // The lunar day under the number, the dots beside it.
+                let mid = cell.y + ch / 2.0;
+                p.text(&d.day.to_string(), RectF { y: mid - 11.5, h: 15.0, ..cell }, &TextStyle { size: 11.5, ..number });
+                let l = lunar::of(d.number());
+                let soft = if lunar::is_moon_day(l) && *d != today { LUNAR } else { Rgba(color.0, color.1, color.2, color.3 / 5 * 3) };
+                let lw = if lunar::is_moon_day(l) { 700 } else { 500 };
+                p.text(&lunar::cell(l), RectF { y: mid + 2.0, h: 10.0, ..cell }, &TextStyle { size: 7.5, weight: lw, color: soft, align: Align::Center, ..TextStyle::default() });
+                for (k, c) in dots.iter().enumerate() {
+                    p.circle(cell.x + cw / 2.0 + 10.5 + k as f32 * DOT_GAP, mid - 7.5, 1.8, *c);
+                }
             }
-            p.text(&d.day.to_string(), cell, &TextStyle { size: 12.0, weight, color, align: Align::Center, ..TextStyle::default() });
             hits.push(HitRegion { rect: cell, action: Action::Cal(CalAction::Pick(*d)), drag: false });
         }
     }
 }
 
-/// The most dots under a day: a reminder's, then one per calendar.
+/// The most dots under a day: a reminder's, a holiday's, then one per calendar.
 const MOST_DOTS: usize = 3;
+/// Lunar dates, mùng 1, rằm and Vietnam's holidays; the user's own lunar days.
+const LUNAR: Rgba = Rgba(0xFF, 0xC4, 0x6B, 0xFF);
+const MY_DAY: Rgba = Rgba(0xB7, 0x8C, 0xFF, 0xFF);
+/// Lunar days are said at 8:00 the day before.
+const LUNAR_NOTE_AT: i64 = 8 * 60;
+/// Far enough that the next one is always among the reminders, which wake the
+/// tab again when it is said.
+const LUNAR_AHEAD: i64 = 40;
 const DOT_GAP: f32 = 4.5;
 
 /// One line of the day's list.
 enum Item<'a> {
+    /// A holiday, or one of the user's yearly lunar days.
+    Day(Holiday),
     /// An event of a followed calendar, in its colour.
     Event(Rgba, Event),
     Mine(&'a Reminder),
@@ -283,6 +406,7 @@ impl Item<'_> {
     /// All-day events first, then everything by time.
     fn order(&self) -> (bool, i64) {
         match self {
+            Item::Day(_) => (false, i64::MIN),
             Item::Event(_, e) => (!e.all_day, e.start),
             Item::Mine(r) => (true, r.at),
         }
@@ -389,6 +513,7 @@ impl Panel for CalendarPanel {
         self.week_starts = week_start();
         self.wheel = 0;
         self.go_to(Day::today());
+        self.remind_lunar(remind::now());
         self.reminders.see();
     }
 
@@ -427,13 +552,17 @@ impl Panel for CalendarPanel {
             CalAction::Today => self.go_to(Day::today()),
             CalAction::Write => self.field.focus(ctx.hwnd),
             CalAction::Remove(at, what) => self.reminders.remove(*at, what),
+            CalAction::Forget(name) => self.forget_lunar_day(name),
         }
         true
     }
 
     fn on_event(&mut self, e: &AppEvent, _ctx: &mut Ctx) -> bool {
         match e {
-            AppEvent::ReminderDue => self.say_due(remind::now()),
+            AppEvent::ReminderDue => {
+                self.remind_lunar(remind::now());
+                self.say_due(remind::now())
+            }
             AppEvent::CalendarsChanged => true,
             AppEvent::EventSoon { what, at } => {
                 self.popups.push(PopupKind::Reminder { what: what.clone(), when: when_text(*at, remind::now()) });
@@ -592,6 +721,19 @@ mod tests {
             ],
         );
         crate::ui::painter::shot::tab_as("tab-calendar-events", PanelId::Calendar, |p, area, hits| c.draw(p, area, hits));
+    }
+
+    /// The lunar calendar on a December day with a giỗ, and a yearly day being typed.
+    #[test]
+    #[ignore = "pictures to look at"]
+    fn look_calendar_lunar() {
+        lunar::set(true, true, &["16/11 Giỗ ông nội".into()]);
+        let mut c = CalendarPanel::bare();
+        c.go_to(Day { year: 2026, month: 12, day: 24 });
+        crate::ui::painter::shot::tab_as("tab-calendar-lunar", PanelId::Calendar, |p, area, hits| c.draw(p, area, hits));
+        c.go_to(Day { year: 2027, month: 2, day: 6 });
+        c.field = Field::typed("Giỗ bà ngoại 3/2 âm");
+        crate::ui::painter::shot::tab_as("tab-calendar-lunar-typed", PanelId::Calendar, |p, area, hits| c.draw(p, area, hits));
     }
 
     /// A reminder being typed, letter by letter, and then set.

@@ -705,3 +705,11 @@ Start on the dock	Start trên dock
 Off: the Windows key still opens Start	Tắt: phím Windows vẫn mở Start
 Todo	Việc cần làm
 {} done	Đã xong {}
+
+# GenDock
+Every year on {} of the lunar calendar	Hằng năm vào ngày {} âm lịch
+Lunar {}	Âm lịch {}
+Lunar calendar	Lịch âm
+Lunar dates and Vietnam's holidays. Type a yearly day like: Giỗ ông nội 16/11 âm	Ngày âm và các ngày lễ Việt Nam. Thêm ngày hằng năm bằng cách gõ: Giỗ ông nội 16/11 âm
+A note before the new and full moon	Nhắc trước mùng 1 và rằm
+The day before the 1st and 15th of each lunar month	Một ngày trước mùng 1 và ngày 15 mỗi tháng âm lịch

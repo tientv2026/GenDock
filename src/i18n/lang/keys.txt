@@ -4,6 +4,7 @@
 1 event
 7 days
 A note before events
+A note before the new and full moon
 A thin strip at the end of the dock
 AI
 AI apps on this PC, a website, or any program
@@ -140,6 +141,7 @@ Energy saver
 Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes
 Events from the calendars you use
 Every screen
+Every year on {} of the lunar calendar
 Extend
 Fetched from LRCLIB using only the song title and artist
 File shelf
@@ -260,6 +262,9 @@ Looking for apps on this PC…
 Looking outside…
 Looking…
 Looking… Windows may ask for your location first
+Lunar calendar
+Lunar dates and Vietnam's holidays. Type a yearly day like: Giỗ ông nội 16/11 âm
+Lunar {}
 Lyrics and colours while something plays
 Magnifier
 Main screen
@@ -522,6 +527,7 @@ The AI tab is full: hide one to add another.
 The Windows logo in your accent colour, or in Windows' blue
 The clipboard has no link or program path.
 The closed island stays a thin line; hover it to see the music
+The day before the 1st and 15th of each lunar month
 The dock sits in the middle of this edge
 The last ones show here
 The link didn't answer: check the internet connection, or copy it again.

@@ -705,3 +705,11 @@ Start on the dock	在程序坞上显示“开始”
 Off: the Windows key still opens Start	关闭：仍可用 Windows 键打开“开始”
 Todo	待办
 {} done	已完成 {} 项
+
+# GenDock
+Every year on {} of the lunar calendar	每年农历 {}
+Lunar {}	农历 {}
+Lunar calendar	农历
+Lunar dates and Vietnam's holidays. Type a yearly day like: Giỗ ông nội 16/11 âm	农历日期和越南节日。输入每年的日子，例如：Giỗ ông nội 16/11 âm
+A note before the new and full moon	初一和十五前提醒
+The day before the 1st and 15th of each lunar month	每个农历月初一和十五的前一天

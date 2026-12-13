@@ -705,3 +705,11 @@ Start on the dock	독에 시작 단추
 Off: the Windows key still opens Start	끄기: Windows 키로 계속 시작을 열 수 있습니다
 Todo	할 일
 {} done	완료 {}개
+
+# GenDock
+Every year on {} of the lunar calendar	매년 음력 {}
+Lunar {}	음력 {}
+Lunar calendar	음력
+Lunar dates and Vietnam's holidays. Type a yearly day like: Giỗ ông nội 16/11 âm	음력 날짜와 베트남 공휴일. 매년 돌아오는 날은 이렇게 입력: Giỗ ông nội 16/11 âm
+A note before the new and full moon	초하루와 보름 전에 알림
+The day before the 1st and 15th of each lunar month	매 음력 달 1일과 15일 하루 전

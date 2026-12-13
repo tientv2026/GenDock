@@ -126,6 +126,27 @@ Days with a reminder have a dot. If the island is hidden at that time, for
 example behind a game, you hear the sound and see the reminder afterwards. If
 the PC was off, you see it at the next start.
 
+### Lunar calendar (âm lịch)
+
+Each day of the month shows its lunar date below it, by the Vietnamese
+calendar (Hanoi's time, so Tết is on Vietnam's day, not China's). Mùng 1 and
+rằm are marked, and the day's column says its lunar date and can chi. Vietnam's
+holidays by both calendars are listed on their days: Tết, Giỗ Tổ Hùng Vương,
+Trung thu, Quốc khánh and the others.
+
+For a day that comes back every lunar year, such as a giỗ, type it with its
+lunar date and "âm" into the box, and press Enter:
+
+| You write | You get |
+|---|---|
+| Giỗ ông nội 16/11 âm | Giỗ ông nội on the 16th of the 11th lunar month, every year |
+| 3/2 âm lịch giỗ bà | the same for the 3rd of the 2nd month |
+
+The island says your lunar days and Tết at 8:00 the day before, and mùng 1 and
+rằm too, unless that is switched off in **Settings, Calendar**. All of it is
+worked out on the PC, without going online. The lunar days are kept in
+`config.toml` as `[calendar] lunar_days`.
+
 ### Your calendars
 
 The Calendar tab can show the events of Google Calendar, Outlook or Todoist

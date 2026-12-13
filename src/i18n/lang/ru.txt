@@ -705,3 +705,11 @@ Start on the dock	«Пуск» на доке
 Off: the Windows key still opens Start	Выкл.: клавиша Windows по-прежнему открывает «Пуск»
 Todo	Задачи
 {} done	Выполнено: {}
+
+# GenDock
+Every year on {} of the lunar calendar	Каждый год {} по лунному календарю
+Lunar {}	Лунный {}
+Lunar calendar	Лунный календарь
+Lunar dates and Vietnam's holidays. Type a yearly day like: Giỗ ông nội 16/11 âm	Лунные даты и праздники Вьетнама. Ежегодный день вводится так: Giỗ ông nội 16/11 âm
+A note before the new and full moon	Напоминание перед новолунием и полнолунием
+The day before the 1st and 15th of each lunar month	За день до 1-го и 15-го числа каждого лунного месяца
