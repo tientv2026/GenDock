@@ -70,12 +70,27 @@ fn same(a: &str, b: &str) -> bool {
     !a.is_empty() && a.to_lowercase() == b.to_lowercase()
 }
 
+/// Whether a window belongs to a pin. When both name their app, the names
+/// decide: Chrome's profiles and sites installed as apps (from Edge or the
+/// Store) run the browser's program but are apps of their own, as on
+/// Windows' taskbar.
 pub fn matches_pin(w: &TaskWindow, p: &PinKeys) -> bool {
-    let by_id = matches!((p.aumid.as_deref(), w.aumid.as_deref()), (Some(a), Some(b)) if same(a, b));
-    // A browser's installed web app runs from the browser's program but is
-    // an app of its own (#54): only its id joins it to a pin.
-    let web_app = w.aumid.as_deref().is_some_and(is_web_app);
-    by_id || (!web_app && p.exe.as_deref().is_some_and(|e| same_program(e, &w.exe)))
+    fn named(id: Option<&str>) -> Option<&str> {
+        id.filter(|s| !s.is_empty())
+    }
+    match (named(p.aumid.as_deref()), named(w.aumid.as_deref())) {
+        (Some(a), Some(b)) => same(a, b),
+        // A browser's installed web app runs from the browser's program but
+        // is an app of its own (#54): only its id joins it to a pin.
+        _ => !w.aumid.as_deref().is_some_and(is_web_app) && p.exe.as_deref().is_some_and(|e| same_program(e, &w.exe)),
+    }
+}
+
+/// The pin a window joins: one with its own app id first, then one of its
+/// program.
+fn pin_for(pins: &[PinKeys], w: &TaskWindow) -> Option<usize> {
+    let by_id = |p: &PinKeys| matches!((p.aumid.as_deref(), w.aumid.as_deref()), (Some(a), Some(b)) if same(a, b));
+    pins.iter().position(by_id).or_else(|| pins.iter().position(|p| matches_pin(w, p)))
 }
 
 /// A website installed as an app from Chrome, Edge or another Chromium
@@ -289,7 +304,7 @@ impl TaskList {
             .map(|(i, p)| Group { key: pin_key(i, p), pin: Some(i), windows: Vec::new(), flashing: false })
             .collect();
         for w in &self.windows {
-            if let Some(i) = self.pins.iter().position(|p| matches_pin(w, p)) {
+            if let Some(i) = pin_for(&self.pins, w) {
                 groups[i].windows.push(w.hwnd);
                 continue;
             }
@@ -620,6 +635,43 @@ mod tests {
         assert!(matches_pin(&w(1, "", Some("Pkg!App")), &PinKeys { aumid: Some("pkg!app".into()), exe: None }));
         assert!(!matches_pin(&w(1, "C:\\X.exe", None), &PinKeys::default()));
         assert!(!matches_pin(&w(1, "", None), &PinKeys { aumid: None, exe: Some(String::new()) }));
+    }
+
+    #[test]
+    fn sites_and_profiles_with_their_own_app_id_leave_the_browsers_pin() {
+        let edge = PinKeys { aumid: Some("MSEdge".into()), exe: Some("C:\\Edge\\msedge.exe".into()) };
+        let site = w(1, "C:\\Edge\\msedge.exe", Some("Facebook.Facebook_8xx8rvfyw5nnt!App"));
+        let browser = w(2, "C:\\Edge\\msedge.exe", Some("MSEdge"));
+        let unnamed = w(3, "C:\\Edge\\msedge.exe", None);
+        assert!(!matches_pin(&site, &edge));
+        assert!(matches_pin(&browser, &edge) && matches_pin(&unnamed, &edge));
+        // A pin known only by its program still takes the browser's windows.
+        assert!(matches_pin(&site, &pin_exe("c:\\edge\\msedge.exe")));
+    }
+
+    #[test]
+    fn each_chrome_profile_gets_a_button_of_its_own() {
+        let mut t = TaskList::new();
+        let chrome = "C:\\Chrome\\chrome.exe";
+        t.set_pins(vec![PinKeys { aumid: Some("Chrome".into()), exe: Some(chrome.into()) }]);
+        t.upsert(w(1, chrome, Some("Chrome")));
+        t.upsert(w(2, chrome, Some("Chrome.UserData.Profile 1")));
+        t.upsert(w(3, chrome, Some("Chrome.UserData.Profile 2")));
+        t.upsert(w(4, chrome, Some("Chrome.UserData.Profile 1")));
+        let g = t.groups();
+        assert_eq!(g.len(), 3);
+        assert_eq!((g[0].pin, g[0].windows.clone()), (Some(0), vec![1]));
+        assert_eq!(g[1].windows, vec![2, 4]);
+        assert_eq!(g[2].windows, vec![3]);
+    }
+
+    #[test]
+    fn a_window_joins_the_pin_of_its_app_id_before_one_of_its_program() {
+        let mut t = TaskList::new();
+        t.set_pins(vec![pin_exe("C:\\Edge\\msedge.exe"), PinKeys { aumid: Some("Site!App".into()), exe: None }]);
+        t.upsert(w(1, "C:\\Edge\\msedge.exe", Some("Site!App")));
+        assert_eq!(t.groups()[1].windows, vec![1]);
+        assert!(t.groups()[0].windows.is_empty());
     }
 
     #[test]
