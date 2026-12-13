@@ -437,6 +437,7 @@ Restart
 Right
 Rose
 Same as Windows
+Save open apps as a set
 Saved as {}
 Saved just now
 Saved {} ago
@@ -456,6 +457,7 @@ Search the web for “{}”
 Second screen only
 Secured
 Set up
+Set {}
 Setting up
 Settings
 Settings and clipboard history live here
