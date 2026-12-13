@@ -13,8 +13,10 @@ use crate::net::Net;
 
 pub const GOLD_URL: &str = "https://sjc.com.vn/GoldPrice/Services/PriceService.ashx?method=GetCurrentGoldPricesByBranch&BranchId=1";
 pub const RATES_URL: &str = "https://www.vietcombank.com.vn/api/exchangerates?date=";
-/// Petrolimex's own price list, as its website asks for it.
-pub const FUEL_URL: &str = "https://portals.petrolimex.com.vn/~apis/portals/cms.item/search?x-request=eyJGaWx0ZXJCeSI6eyJBbmQiOlt7IlN5c3RlbUlEIjp7IkVxdWFscyI6IjZEMjU5NjQxMzlBQzQzN0FBQzg1RkUxMTdEMjFFNTVBIn19LHsiUmVwb3NpdG9yeUlEIjp7IkVxdWFscyI6IjQ0QzA5OEU4QjE5QTQyRTlCQjNCMTk2QUQ2NUNBMEZFIn19LHsiUmVwb3NpdG9yeUVudGl0eUlEIjp7IkVxdWFscyI6IjJDMTY4NzJFRjFGNjRBMEZBOTExODYzNUFEQ0UzMDMzIn19LHsiU3RhdHVzIjp7IkVxdWFscyI6IlB1Ymxpc2hlZCJ9fV19LCJTb3J0QnkiOnsiTGFzdE1vZGlmaWVkIjoiRGVzY2VuZGluZyJ9LCJQYWdpbmF0aW9uIjp7IlBhZ2VOdW1iZXIiOjEsIlBhZ2VTaXplIjoxMDB9fQ";
+/// Petrolimex's own price list, as its website asks for it (`__vieapps.prices.fetch`
+/// in its `all.js`): base64url of a JSON filter. The site changed these ids in
+/// 2026; if fuel stops answering (400), look there for the new ones.
+pub const FUEL_URL: &str = "https://portals.petrolimex.com.vn/~apis/portals/cms.item/search?x-request=eyJGaWx0ZXJCeSI6eyJBbmQiOlt7IlN5c3RlbUlEIjp7IkVxdWFscyI6IjY3ODNkYzEyNzFmZjQ0OWU5NWI3NGE5NTIwOTY0MTY5In19LHsiUmVwb3NpdG9yeUlEIjp7IkVxdWFscyI6ImE5NTQ1MWUyM2I0NzRmZTU4ODZiZmI3Y2Y4NDNmNTNjIn19LHsiUmVwb3NpdG9yeUVudGl0eUlEIjp7IkVxdWFscyI6IjM4MDEzNzhmZTFlMDQ1YjFhZmExMGRlN2M1Nzc2MTI0In19LHsiU3RhdHVzIjp7IkVxdWFscyI6IlB1Ymxpc2hlZCJ9fV19LCJTb3J0QnkiOnsiTGFzdE1vZGlmaWVkIjoiRGVzY2VuZGluZyJ9LCJQYWdpbmF0aW9uIjp7IlRvdGFsUmVjb3JkcyI6LTEsIlRvdGFsUGFnZXMiOjAsIlBhZ2VTaXplIjowLCJQYWdlTnVtYmVyIjowfX0";
 
 /// One price. Gold is in million đồng a lượng; rates and fuel in đồng.
 #[derive(Clone, Debug, PartialEq)]
@@ -77,7 +79,9 @@ pub fn read_rates(v: &Value) -> Vec<Quote> {
 }
 
 /// The kinds of fuel shown, by the start of Petrolimex's own names.
-const FUELS: [(&str, &str); 3] = [("xăng ron 95-iii", "RON 95-III"), ("xăng e5 ron 92", "E5 RON 92"), ("do 0,05s", "DO 0,05S")];
+/// A word in the title, and the name shown. "Xăng RON 95-III" became
+/// "Xăng E10 RON 95-III" in 2026, so titles are searched, not matched at the start.
+const FUELS: [(&str, &str); 3] = [("ron 95-iii", "RON 95-III"), ("e5 ron 92", "E5 RON 92"), ("do 0,05s", "DO 0,05S")];
 
 /// Petrolimex's answer: the price in zone 1 (most of the country).
 pub fn read_fuel(v: &Value) -> Vec<Quote> {
@@ -85,7 +89,7 @@ pub fn read_fuel(v: &Value) -> Vec<Quote> {
     FUELS
         .iter()
         .filter_map(|(start, name)| {
-            let row = rows.iter().find(|r| text(r, "Title").trim().to_lowercase().starts_with(start))?;
+            let row = rows.iter().find(|r| text(r, "Title").to_lowercase().contains(start))?;
             Some(Quote { name: (*name).into(), buy: None, sell: row.get("Zone1Price").and_then(number)? })
         })
         .collect()
@@ -202,13 +206,18 @@ mod tests {
     #[test]
     fn petrolimex_gives_the_three_fuels_in_zone_one() {
         let v = json!({"Objects": [
-            {"Title": "Xăng RON 95-V", "Zone1Price": 21400, "Zone2Price": 21820},
-            {"Title": "Xăng RON 95-III", "Zone1Price": 20850, "Zone2Price": 21260},
-            {"Title": "Xăng E5 RON 92-II", "Zone1Price": 20110, "Zone2Price": 20500},
-            {"Title": "DO 0,05S-II", "Zone1Price": "18930", "Zone2Price": 19300}
+            {"Title": "Dầu hỏa 2-K", "Zone1Price": 23440, "Zone2Price": 23900},
+            {"Title": "DO 0,05S-II", "Zone1Price": 23800, "Zone2Price": 24270},
+            {"Title": "DO 0,001S-V", "Zone1Price": 25900, "Zone2Price": 26410},
+            {"Title": "Xăng E5 RON 92-II", "Zone1Price": 17920, "Zone2Price": 18270},
+            {"Title": "Xăng E10 RON 95-III", "Zone1Price": 18730, "Zone2Price": 19100},
+            {"Title": "Xăng E10 RON 95-V", "Zone1Price": 21030, "Zone2Price": 21450}
         ]});
         let f = read_fuel(&v);
-        assert_eq!(f.iter().map(|q| (q.name.as_str(), q.sell)).collect::<Vec<_>>(), [("RON 95-III", 20850.0), ("E5 RON 92", 20110.0), ("DO 0,05S", 18930.0)]);
+        assert_eq!(f.iter().map(|q| (q.name.as_str(), q.sell)).collect::<Vec<_>>(), [("RON 95-III", 18730.0), ("E5 RON 92", 17920.0), ("DO 0,05S", 23800.0)]);
+        // The older title, and a price written as text, still count.
+        let old = json!({"Objects": [{"Title": "Xăng RON 95-III", "Zone1Price": "20850"}]});
+        assert_eq!(read_fuel(&old)[0].sell, 20850.0);
     }
 
     fn p(gold: f64, usd: f64) -> Prices {
