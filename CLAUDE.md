@@ -79,7 +79,7 @@ comments and order stay.
 | `app.rs`, `layout.rs`, `presence.rs`, `monitors.rs` | the island: sizes, when it hides, goes slim or opens, which screen |
 | `window/` | the overlay window, tray icon, hotkeys, keyboard hooks, watching other windows |
 | `render/`, `ui/` | compositor visuals, devices, pictures; painter, tabs, text field, logos |
-| `music/`, `search/`, `ai/`, `calendar/` (with reminders), `notes/`, `widgets/`, `wallpaper/`, `tools/`, `shelf/`, `taskmgr/`, `screentime/`, `clipboard/`, `notifications/`, `controls/` | one per tab |
+| `music/`, `search/`, `ai/`, `calendar/` (with reminders), `todo/`, `notes/`, `widgets/`, `wallpaper/`, `tools/`, `shelf/`, `taskmgr/`, `screentime/`, `clipboard/`, `notifications/`, `controls/` | one per tab |
 | `popups/` | volume, brightness, Caps Lock and so on, and keeping Windows' own popups away |
 | `preview/` | Space on a file in Explorer |
 | `taskbar/` | the dock |
@@ -109,6 +109,11 @@ Every file starts with a `//!` comment saying what it is for. Read that first.
 - **Space for maximised windows** (`workarea.rs`): set without announcing it.
   Explorer puts its own value back whenever it hears of a change, and the two
   would argue for ever.
+- **Right-clicking the dock** (`buttons.rs`, `dock_lines`) also offers
+  Settings, Pause notch, Restart and Quit, so the tray icon can be hidden
+  (`general.show_tray_icon`, on by default; its menu stays while shown). It
+  is visible whenever the dock is off, whatever the switch says: then it is
+  the only way to Settings and Quit.
 - **Tray icons** (`tray/`): our own `Shell_TrayWnd` window gets them first and
   passes everything on to Windows' taskbar. Icons of programs run as
   administrator never reach us, nor do those added while Windows' taskbar is in

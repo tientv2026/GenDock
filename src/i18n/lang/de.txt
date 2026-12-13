@@ -14,6 +14,7 @@ A note before events	Hinweis vor Terminen
 A thin strip at the end of the dock	Schmaler Streifen am Ende des Docks
 AI	KI
 About this PC	Info
+Accent colour	Akzentfarbe
 Accessibility	Barrierefreiheit
 Activation	Aktivierung
 Add a time, like 6pm or tomorrow	Uhrzeit angeben, z. B. 18:00 oder „tomorrow“
@@ -28,7 +29,6 @@ Animation speed	Animationstempo
 Anime	Anime
 App	App
 Appearance	Darstellung
-Apps	Apps
 Apps listed in the Task Manager tab	Apps im Tab „Task-Manager“
 Apps on each screen	Apps auf jedem Bildschirm
 Apps, Windows settings and your files, by name	Apps, Windows-Einstellungen und Ihre Dateien nach Namen
@@ -45,6 +45,8 @@ Bluetooth devices	Bluetooth-Geräte
 Bluetooth is off	Bluetooth ist aus
 Bottom	Unten
 Brightness	Helligkeit
+Built-in screen	Integrierter Bildschirm
+Screen {}	Bildschirm {}
 Brightness can't be changed on this screen	Helligkeit ist auf diesem Bildschirm nicht änderbar
 Busy	Gebucht
 CPU	CPU
@@ -325,6 +327,7 @@ On GitHub, every 10 minutes; they are installed when you say so	Auf GitHub, alle
 On the island, 10 minutes before each one starts	In der Insel, 10 Minuten vor Beginn
 On the left, under “Settings for my calendars”, pick a calendar.	Wählen Sie links unter „Einstellungen für meine Kalender“ einen Kalender aus.
 One moment	Einen Moment
+Only icons on the buttons	Nur Symbole auf den Schaltflächen
 Only read: GenDock never changes your calendar.	Nur lesend: GenDock ändert Ihren Kalender nie.
 Only that screen's	Nur die dieses Bildschirms
 Open	Öffnen
@@ -379,7 +382,6 @@ Quick Controls	Schnellsteuerung
 Quit	Beenden
 RAM	RAM
 Rain	Regen
-Ready to paste; each one is kept in the data folder too	Bereit zum Einfügen; jeder wird auch im Datenordner gespeichert
 Recent	Zuletzt verwendet
 Recovery	Wiederherstellung
 Reminder	Erinnerung
@@ -422,6 +424,7 @@ Show hidden icons	Ausgeblendete Symbole anzeigen
 Show it	Anzeigen
 Show notch	Notch anzeigen
 Show notifications	Benachrichtigungen anzeigen
+Show tray icon	Tray-Symbol anzeigen
 Showers	Schauer
 Shows when it's muted or in use; a click opens its settings	Zeigt an, ob es stumm oder aktiv ist; ein Klick öffnet die Einstellungen
 Shrink to a thin line so it never covers tabs	Schrumpft zu einer dünnen Linie, damit sie keine Tabs verdeckt
@@ -521,6 +524,7 @@ Turn on the color filter shortcut in Settings once	Aktivieren Sie einmalig die T
 Type your town to see it here	Geben Sie Ihren Ort ein, um ihn hier zu sehen
 Typing	Eingabe
 Under “Publish a calendar”, pick a calendar and “Can view all details”, then Publish.	Wählen Sie unter „Kalender veröffentlichen“ einen Kalender und „Kann alle Details anzeigen“, dann „Veröffentlichen“.
+Under the record: the apps' icons, without their names	Unter der Platte: die Symbole der Apps, ohne ihre Namen
 Unknown title	Unbekannter Titel
 Unpin from taskbar	Von Taskleiste lösen
 Unread badges	Ungelesen-Zähler
@@ -629,6 +633,8 @@ Open network	Offenes Netzwerk
 Clear sky	Klar
 Thin line while music plays	Dünne Linie, während Musik läuft
 The closed island stays a thin line; hover it to see the music	Die geschlossene Insel bleibt eine dünne Linie; zeigen Sie darauf, um die Musik zu sehen
+Song title on the closed island	Songtitel auf der geschlossenen Insel
+Wider while music plays, with the title and artist beside the cover	Breiter, solange Musik läuft, mit Titel und Interpret neben dem Cover
 Windows go under the dock	Fenster reichen unter das Dock
 With Auto-hide off: maximised windows fill the screen	Ohne automatisches Ausblenden: maximierte Fenster füllen den ganzen Bildschirm
 Line on Show desktop	Linie bei Desktop anzeigen
@@ -636,3 +642,66 @@ Without it, the strip lights up only under the pointer	Ohne sie leuchtet der Str
 Volume with the wheel	Lautstärke mit dem Mausrad
 Scroll over the dock to turn the volume	Über dem Dock scrollen, um die Lautstärke zu ändern
 End task	Task beenden
+Keyboard language	Tastatursprache
+Shown when you have more than one; a click switches	Wird bei mehr als einer angezeigt; ein Klick wechselt
+Start button	Start-Schaltfläche
+The Windows logo in your accent colour, or in Windows' blue	Das Windows-Logo in Ihrer Akzentfarbe oder in Windows-Blau
+Windows blue	Windows-Blau
+Keep room for the island	Platz für die Insel freihalten
+Maximised and snapped windows stop below it	Maximierte und angedockte Fenster enden darunter
+Volume per app	Lautstärke pro App
+No app is playing sound	Keine App gibt Ton aus
+Length	Länge
+Fitted to its apps, or along the whole edge like Windows' taskbar	An die Apps angepasst oder über die ganze Kante wie die Windows-Taskleiste
+Fit	Anpassen
+Full width	Volle Breite
+Full over maximised windows	Voll über maximierten Fenstern
+Network on the dock	Netzwerk im Dock
+Wi-Fi or cable; a click shows how fast it is	WLAN oder Kabel; ein Klick zeigt, wie schnell es ist
+Network speed always shown	Netzwerkgeschwindigkeit immer anzeigen
+Down and up beside the icon, every second	Download und Upload neben dem Symbol, jede Sekunde
+Sound on the dock	Lautsprecher im Dock
+Its level; a click opens the volume, the wheel over it turns it	Zeigt die Lautstärke; ein Klick öffnet sie, das Mausrad darüber ändert sie
+Quick settings	Schnelleinstellungen
+Wired	Kabel
+Not connected	Nicht verbunden
+Mono	Grau
+Quick settings button	Schnelleinstellungen-Taste
+Never	Nie
+Add a reminder, e.g. Meeting 15:30	Erinnerung hinzufügen, z. B. Besprechung 15:30
+Volume, Wi-Fi and more in one click	Lautstärke, WLAN und mehr mit einem Klick
+Desktop PCs only	Nur Desktop-PCs
+Find an app	Eine App finden
+No app matches	Keine App passt
+Apps not kept	Nicht gespeicherte Apps
+Their copies stay out of the history	Ihre Kopien bleiben aus dem Verlauf
+None. Use the button on a clipboard item to skip its app.	Keine. Mit der Taste an einem Eintrag der Zwischenablage wird seine App übersprungen.
+Ready to paste; each one is saved in your Screenshots folder too	Bereit zum Einfügen; jeder wird auch in deinem Screenshots-Ordner gespeichert
+Without it, right-click the island for Settings and Quit	Ohne es: Rechtsklick auf die Insel für Einstellungen und Beenden
+AI apps on this PC, a website, or any program	KI-Apps auf diesem PC, eine Website oder ein beliebiges Programm
+Add a task, e.g. Pay rent friday	Aufgabe hinzufügen, z. B. Miete zahlen 18:00
+Add your own	Eigene hinzufügen
+Apps show up here once they play something.	Apps erscheinen hier, sobald sie etwas abspielen.
+Assistants	Assistenten
+Automatic	Automatisch
+Click one to show or hide it in the AI tab	Klicken Sie auf einen, um ihn im KI-Tab ein- oder auszublenden
+Click to add	Zum Hinzufügen klicken
+It is in the AI tab already.	Er ist schon im KI-Tab.
+Looking for apps on this PC…	Suche Apps auf diesem PC…
+No AI apps found on this PC.	Keine KI-Apps auf diesem PC gefunden.
+Nothing to do	Nichts zu tun
+Or copy a website's link or a program's path, then press Paste link.	Oder kopieren Sie den Link einer Website oder den Pfad eines Programms und klicken Sie dann auf „Link einfügen“.
+Player to follow	Player, dem gefolgt wird
+The AI tab is full: hide one to add another.	Der KI-Tab ist voll: Blenden Sie einen aus, um einen weiteren hinzuzufügen.
+The clipboard has no link or program path.	Die Zwischenablage enthält keinen Link und keinen Programmpfad.
+The one playing	Der gerade spielt
+Website	Website
+When several apps have music, the island shows this one	Wenn mehrere Apps Musik haben, zeigt die Insel diese
+Which assistants the AI tab shows	Welche Assistenten der KI-Tab zeigt
+Pop up when Windows' banners are off	Auch bei ausgeschalteten Windows-Bannern einblenden
+Turn off an app's banners in Windows to see it only here	Schalten Sie die Banner einer App in Windows aus, um sie nur hier zu sehen
+Support PixelPerch	PixelPerch unterstützen
+Start on the dock	Start auf dem Dock
+Off: the Windows key still opens Start	Aus: Die Windows-Taste öffnet Start weiterhin
+Todo	Aufgaben
+{} done	{} erledigt

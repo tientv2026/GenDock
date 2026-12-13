@@ -108,17 +108,20 @@ pub struct General {
     pub start_with_windows: bool,
     /// Look for new versions on GitHub.
     pub updates: bool,
+    /// The tray (notification area) icon. Off: the commands it offers stay on
+    /// the dock's right-click menu.
+    pub show_tray_icon: bool,
     pub follow: FollowMode,
     pub fixed_monitor: Option<String>,
     /// The words' language: `system` (Windows' own), or `en`, `pt-BR`,
-    /// `zh-CN`, `es`, `fr`, `de`, `hi`, `ja`, `ko`, `ru`. Anything else
+    /// `zh-CN`, `es`, `fr`, `de`, `hi`, `ja`, `ko`, `ru`, `vi`, `tr`. Anything else
     /// follows Windows too.
     pub language: String,
 }
 
 impl Default for General {
     fn default() -> Self {
-        Self { start_with_windows: true, updates: true, follow: FollowMode::Follow, fixed_monitor: None, language: crate::i18n::SYSTEM.to_string() }
+        Self { start_with_windows: true, updates: true, show_tray_icon: true, follow: FollowMode::Follow, fixed_monitor: None, language: crate::i18n::SYSTEM.to_string() }
     }
 }
 
@@ -148,6 +151,12 @@ pub struct IslandCfg {
     pub solid: bool,
     /// The closed island stays a thin line while music plays too.
     pub music_line: bool,
+    /// While music plays, the closed island is wider and shows the song's
+    /// title and artist between the cover and the bars (#47).
+    pub music_title: bool,
+    /// Windows keeps a strip at the top free for the island, so maximised
+    /// and snapped windows stop below it (#28).
+    pub reserve: bool,
 }
 
 impl Default for IslandCfg {
@@ -170,6 +179,8 @@ impl Default for IslandCfg {
             slim_h: 6.0,
             solid: false,
             music_line: false,
+            music_title: false,
+            reserve: false,
         }
     }
 }
@@ -204,15 +215,15 @@ impl Default for Theme {
 }
 
 /// Every tab, in the usual order.
-pub const PANELS: [&str; 14] = [
-    "music", "search", "ai", "calendar", "notes", "widgets", "wallpapers", "tools", "shelf", "taskmgr", "screentime", "clipboard", "notifications", "controls",
+pub const PANELS: [&str; 15] = [
+    "music", "search", "ai", "calendar", "todo", "notes", "widgets", "wallpapers", "tools", "shelf", "taskmgr", "screentime", "clipboard", "notifications", "controls",
 ];
 
 /// Which tabs there were when `panels` was written.
-pub const PANELS_VERSION: u32 = 1;
+pub const PANELS_VERSION: u32 = 2;
 
 /// Tabs that came later, and with which version.
-const LATER_PANELS: [(&str, u32); 3] = [("notes", 1), ("shelf", 1), ("screentime", 1)];
+const LATER_PANELS: [(&str, u32); 4] = [("notes", 1), ("shelf", 1), ("screentime", 1), ("todo", 2)];
 
 /// `list` with the tab `name` after the one it usually comes after (or the
 /// next one before that which is there).
@@ -243,12 +254,14 @@ fn wallpaper_theme() -> Theme {
 }
 
 /// In the order Settings shows them.
-fn builtin_themes() -> [(&'static str, Theme); 10] {
+fn builtin_themes() -> [(&'static str, Theme); 11] {
     let solid = |tint| Theme { backdrop: Backdrop::Solid, tint, ..Theme::default() };
     let glass = |(r, g, b), accent| Theme { tint: Rgba(r, g, b, 0xB8), accent, ..Theme::default() };
     [
         (WALLPAPER_THEME, wallpaper_theme()),
         ("glass", Theme::default()),
+        // Glass in greys only: no colour at all.
+        ("mono", Theme { tint: Rgba(0x1C, 0x1C, 0x1E, 0xB8), accent: Rgba(0xE5, 0xE5, 0xEA, 0xFF), ..Theme::default() }),
         ("black", solid(Rgba(0x00, 0x00, 0x00, 0xFF))),
         ("graphite", solid(Rgba(0x2B, 0x2B, 0x2E, 0xFF))),
         (
@@ -294,6 +307,31 @@ pub struct MusicCfg {
     pub lyrics: bool,
     /// The island takes on the music's colour while it plays.
     pub tint: bool,
+    /// The player the island follows when several have music: its
+    /// AppUserModelID as Windows' media controls give it; "" = the one
+    /// playing (#27).
+    pub player: String,
+    /// The buttons under the record show only the app icons, no names.
+    pub icons_only: bool,
+}
+
+/// The AI tab (#27): which of the well-known assistants it shows, and the
+/// user's own, apps on this PC or websites.
+#[derive(Clone, Debug, PartialEq, Deserialize, Default)]
+#[serde(default, deny_unknown_fields)]
+pub struct AiCfg {
+    /// Built-in assistants left out, by their id (`crate::ai::Link::id`).
+    pub hidden: Vec<String>,
+    /// Added ones, after the built-in ones.
+    pub apps: Vec<AiApp>,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize, Default)]
+#[serde(default, deny_unknown_fields)]
+pub struct AiApp {
+    pub name: String,
+    /// What opens: `https://…`, a program's path or `shell:AppsFolder\<id>`.
+    pub target: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -318,11 +356,13 @@ pub struct ClipboardCfg {
     pub capture_private: bool,
     /// Clicking a card also pastes it into the app you were typing in.
     pub paste_on_click: bool,
+    /// Programs (file names) whose copies aren't kept (#22).
+    pub skip_apps: Vec<String>,
 }
 
 impl Default for ClipboardCfg {
     fn default() -> Self {
-        Self { enabled: true, max_items: 200, capture_private: !crate::store::STORE, paste_on_click: true }
+        Self { enabled: true, max_items: 200, capture_private: !crate::store::STORE, paste_on_click: true, skip_apps: Vec::new() }
     }
 }
 
@@ -331,11 +371,14 @@ impl Default for ClipboardCfg {
 pub struct NotificationsCfg {
     pub enabled: bool,
     pub muted_apps: Vec<String>,
+    /// Pops up also for apps whose banners are off in Windows, so they
+    /// show only on the island (#24).
+    pub without_banners: bool,
 }
 
 impl Default for NotificationsCfg {
     fn default() -> Self {
-        Self { enabled: true, muted_apps: Vec::new() }
+        Self { enabled: true, muted_apps: Vec::new(), without_banners: false }
     }
 }
 
@@ -383,6 +426,51 @@ pub enum BatteryOpens {
     #[default]
     Island,
     /// Windows' own quick settings.
+    Windows,
+}
+
+/// How long the dock is (#21).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum BarWidth {
+    /// As long as what is on it.
+    #[default]
+    Fit,
+    /// The screen's whole edge, flat, like Windows' taskbar.
+    Full,
+    /// Full while a window on its screen is maximised; fitted otherwise.
+    Maximized,
+}
+
+/// When the dock has a quick settings button (#33).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum QuickButton {
+    /// In the battery's place, on PCs without one.
+    #[default]
+    Auto,
+    Always,
+    Never,
+}
+
+impl QuickButton {
+    pub fn shows(self, has_battery: bool) -> bool {
+        match self {
+            QuickButton::Auto => !has_battery,
+            QuickButton::Always => true,
+            QuickButton::Never => false,
+        }
+    }
+}
+
+/// The Start button's colours (#21).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum StartLogo {
+    /// In the accent colour, like the rest of GenDock.
+    #[default]
+    Accent,
+    /// Windows' own blue.
     Windows,
 }
 
@@ -461,8 +549,24 @@ pub struct TaskbarCfg {
     pub search: bool,
     /// The microphone's button; a click opens its settings.
     pub mic: bool,
+    /// The network's button; a click shows its speed.
+    pub network: bool,
+    /// The network's speed always shows beside its icon, not only on a click.
+    pub net_speed: bool,
+    /// The speaker's button; a click opens the volume, the wheel turns it (#37).
+    pub sound: bool,
+    /// The quick settings button; a click does what the battery's does.
+    pub quick: QuickButton,
     /// What a click on the battery opens.
     pub battery: BatteryOpens,
+    /// The keyboard language, when there is more than one (#21).
+    pub language: bool,
+    /// The Start button's colours.
+    pub start_logo: StartLogo,
+    /// The Start button on the dock; off, the Windows key still opens Start (#40).
+    pub start: bool,
+    /// Fitted to its contents, or the screen's whole width (#21).
+    pub width: BarWidth,
     /// The time and date on the dock too (the notch shows them when idle).
     pub clock: bool,
     /// The mouse wheel over the dock turns the volume.
@@ -476,6 +580,11 @@ pub struct TaskbarCfg {
     /// Pinned apps: paths or `shell:AppsFolder\<id>`. Absent until imported
     /// once from Windows' own pins.
     pub pinned: Option<Vec<String>>,
+    /// Windows' own pins as the dock last saw them, so only pins made there
+    /// since are added to the dock (#30).
+    pub windows_pins: Option<Vec<String>>,
+    /// The tray icons on the dock in the order they were dragged into (#34).
+    pub tray_order: Vec<String>,
 }
 
 impl Default for TaskbarCfg {
@@ -497,13 +606,23 @@ impl Default for TaskbarCfg {
             desktop_line: true,
             search: true,
             mic: true,
+            network: true,
+            net_speed: false,
+            sound: true,
+            quick: QuickButton::Auto,
             battery: BatteryOpens::Island,
+            language: true,
+            start_logo: StartLogo::Accent,
+            start: true,
+            width: BarWidth::Fit,
             clock: false,
             wheel_volume: false,
             height: 48.0,
             gap: 8.0,
             icons: 100.0,
             pinned: None,
+            windows_pins: None,
+            tray_order: Vec::new(),
         }
     }
 }
@@ -658,6 +777,7 @@ pub struct Config {
     pub search: SearchCfg,
     pub preview: PreviewCfg,
     pub screenshots: ScreenshotsCfg,
+    pub ai: AiCfg,
 }
 
 impl Default for Config {
@@ -681,6 +801,7 @@ impl Default for Config {
             search: SearchCfg::default(),
             preview: PreviewCfg::default(),
             screenshots: ScreenshotsCfg::default(),
+            ai: AiCfg::default(),
         };
         c.add_builtin_themes();
         c
@@ -819,6 +940,24 @@ mod tests {
     }
 
     #[test]
+    fn the_dock_fits_its_apps_until_chosen_otherwise() {
+        assert_eq!(TaskbarCfg::default().width, BarWidth::Fit);
+        for (text, w) in [("fit", BarWidth::Fit), ("full", BarWidth::Full), ("maximized", BarWidth::Maximized)] {
+            assert_eq!(parse(&format!("[taskbar]\nwidth = \"{text}\"\n")).unwrap().taskbar.width, w);
+        }
+    }
+
+    #[test]
+    fn the_keyboard_language_shows_and_start_keeps_the_accent_until_chosen() {
+        let t = TaskbarCfg::default();
+        assert!(t.language);
+        assert_eq!(t.start_logo, StartLogo::Accent);
+        let c = parse("[taskbar]\nlanguage = false\nstart_logo = \"windows\"\n").unwrap();
+        assert!(!c.taskbar.language);
+        assert_eq!(c.taskbar.start_logo, StartLogo::Windows);
+    }
+
+    #[test]
     fn the_music_colour_on_the_island_is_off_until_chosen() {
         assert!(!MusicCfg::default().tint);
         assert!(parse("[music]
@@ -840,6 +979,16 @@ speed = \"quick\"
 ").unwrap().taskbar.speed, BarSpeed::Quick);
         assert!(BarSpeed::Calm.pace() > BarSpeed::Normal.pace() && BarSpeed::Normal.pace() > BarSpeed::Quick.pace());
         assert_eq!(BarSpeed::Normal.pace(), 1.0);
+    }
+
+    #[test]
+    fn the_quick_settings_button_takes_the_place_of_a_missing_battery_unless_told() {
+        let t = parse("").unwrap().taskbar;
+        assert_eq!(t.quick, QuickButton::Auto);
+        assert_eq!((QuickButton::Auto.shows(true), QuickButton::Auto.shows(false)), (false, true));
+        assert_eq!((QuickButton::Always.shows(true), QuickButton::Never.shows(false)), (true, false));
+        let always = parse("[taskbar]\nquick = \"always\"\n").unwrap().taskbar;
+        assert_eq!(always.quick, QuickButton::Always);
     }
 
     #[test]
@@ -877,6 +1026,12 @@ speed = \"quick\"
     }
 
     #[test]
+    fn the_tray_icon_shows_until_it_is_turned_off() {
+        assert!(parse("").unwrap().general.show_tray_icon);
+        assert!(!parse("[general]\nshow_tray_icon = false\n").unwrap().general.show_tray_icon);
+    }
+
+    #[test]
     fn the_language_follows_windows_unless_chosen() {
         assert_eq!(parse("").unwrap().general.language, "system");
         assert_eq!(parse("[general]\nlanguage = \"pt-BR\"").unwrap().general.language, "pt-BR");
@@ -900,9 +1055,10 @@ speed = \"quick\"
     #[test]
     fn new_tabs_join_an_older_list_once() {
         let panels = |text: &str| parse(text).unwrap().panels;
-        assert_eq!(panels("panels = [\"controls\", \"calendar\", \"clipboard\"]"), ["controls", "calendar", "notes", "shelf", "screentime", "clipboard"]);
-        assert_eq!(panels("panels = [\"music\", \"tools\"]"), ["music", "notes", "tools", "shelf", "screentime"]);
-        assert_eq!(panels("panels = [\"music\", \"tools\"]\npanels_version = 1"), ["music", "tools"]);
+        assert_eq!(panels("panels = [\"controls\", \"calendar\", \"clipboard\"]"), ["controls", "calendar", "todo", "notes", "shelf", "screentime", "clipboard"]);
+        assert_eq!(panels("panels = [\"music\", \"tools\"]"), ["music", "todo", "notes", "tools", "shelf", "screentime"]);
+        assert_eq!(panels("panels = [\"music\", \"tools\"]\npanels_version = 1"), ["music", "todo", "tools"]);
+        assert_eq!(panels("panels = [\"music\", \"tools\"]\npanels_version = 2"), ["music", "tools"]);
     }
 
     #[test]

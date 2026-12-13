@@ -36,7 +36,7 @@ use crate::popups::volume_keys::{self, VolumeKeys};
 use crate::setup::identity::Outcome;
 use crate::popups::{self as popup, PopupKind, PopupQueue};
 use crate::preview::{Preview, Signal};
-use crate::presence::{HoverDwell, Presence, hover_zone, presence, rest_size};
+use crate::presence::{HoverDwell, Presence, catch_zone, hover_zone, presence, rest_size};
 use crate::render::device::RenderDevice;
 use crate::render::island::IslandVisual;
 use crate::search::panel::SearchAction;
@@ -76,14 +76,31 @@ const GLYPH_BELL_OFF: char = '\u{E7ED}';
 /// Windows have settled after another one came to the front.
 const TIMER_SETTLE: usize = 11;
 const SETTLE_MS: u32 = 400;
+/// A browser can finish going fullscreen late: look again a few times after
+/// each window event, then rest.
+const TIMER_RECHECK: usize = 12;
+const RECHECK_MS: u32 = 500;
+const RECHECK_LOOKS: u32 = 6;
 /// Asks again for keys another program had.
 const TIMER_KEYS: usize = 10;
+/// A second look at the work area: Windows can finish moving it a little later.
+const TIMER_AREA: usize = 13;
+const AREA_AGAIN_MS: u32 = 400;
+/// Room between a bar along the top and the island below it (DIP): more
+/// than a dock grows under the pointer.
+const BAR_CLEAR_DIP: f32 = 6.0;
+/// How far below such a bar the closed island catches the pointer (DIP).
+const BAR_CATCH_DIP: f32 = 30.0;
 const DAILY_MS: u32 = 30 * 60_000;
 /// The idle island while a timer runs.
 const COUNTDOWN_MS: u32 = 1000;
 /// The idle island's text (DIP), and the gap between time and day.
 const IDLE_TEXT: f32 = 12.5;
 const IDLE_GAP: f32 = 8.0;
+/// Room kept at each end of the closed clock.
+const IDLE_PAD: f32 = 8.0;
+/// The clock gets this much smaller at most before the day is left out.
+const IDLE_MIN_SCALE: f32 = 0.82;
 /// Pointer travel (DIP) with the button down that turns a click into a drag.
 const DRAG_START_DIP: f32 = 6.0;
 /// Live activity on the closed island: art at the left, bars at the right (DIP).
@@ -125,6 +142,10 @@ pub struct App {
     window_rect: RectI,
     /// Where the island is heading (physical px).
     target_rect: RectI,
+    /// Where the island may sit: the screen less any bar along its top.
+    area: RectI,
+    /// The strip Windows keeps free for the island, when it does (#28).
+    reserved: Option<RectI>,
     paused: bool,
     polling: bool,
     tracking_leave: bool,
@@ -135,6 +156,10 @@ pub struct App {
     /// The seek bar being dragged (DIP rect), while the button is down.
     /// A slider or seek bar being dragged: its rect and its action.
     dragging: Option<(RectF, Action)>,
+    /// Looks left before the re-check timer stops.
+    recheck_looks: u32,
+    /// A tab pressed in the top row: which, where, and whether it has moved.
+    tab_drag: Option<(PanelId, f32, bool)>,
     /// Something that can be dragged out is pressed (DIP point): moving
     /// 6 DIP does this.
     press: Option<(f32, f32, Action)>,
@@ -190,6 +215,27 @@ fn shape_of(island: &crate::config::IslandCfg, size: SizeClass, scale: f32) -> (
     (corner_radius(island, size, scale), edge, crate::layout::shoulder_dip(island, size) * scale)
 }
 
+/// Between the cover and the moving bars: where the song's title goes.
+fn live_title_area(full: RectF) -> RectF {
+    const GAP: f32 = 9.0;
+    let x = full.x + LIVE_PAD + LIVE_ART + GAP;
+    let end = full.x + full.w - LIVE_PAD - 4.0 - LIVE_BARS_W - GAP;
+    RectF { x, w: (end - x).max(0.0), ..full }
+}
+
+/// The song's title over its artist, each cut short with "…".
+fn draw_live_title(p: &mut Painter, area: RectF, l: &crate::panels::Live, theme: &crate::config::Theme) {
+    let mid = area.y + area.h / 2.0;
+    let title = TextStyle { size: 12.0, weight: 600, color: theme.text, ..TextStyle::default() };
+    if l.artist.is_empty() {
+        p.text(&l.title, RectF { y: mid - 8.0, h: 16.0, ..area }, &title);
+        return;
+    }
+    p.text(&l.title, RectF { y: mid - 15.0, h: 15.0, ..area }, &title);
+    let artist = TextStyle { size: 11.0, color: theme.subtext, ..TextStyle::default() };
+    p.text(&l.artist, RectF { y: mid, h: 14.0, ..area }, &artist);
+}
+
 /// The closed island with nothing going on: the time, the day (or what is
 /// left of a running timer), and a dot for unread notifications.
 fn draw_idle(p: &mut Painter, area: RectF, theme: &crate::config::Theme, dot: Option<crate::panels::StripIndicator>, countdown: Option<String>) {
@@ -198,14 +244,37 @@ fn draw_idle(p: &mut Painter, area: RectF, theme: &crate::config::Theme, dot: Op
     let day = countdown.unwrap_or_else(clock::day_text);
     let bold = TextStyle { size: IDLE_TEXT, weight: 600, color: theme.text, ..TextStyle::default() };
     let soft = TextStyle { size: IDLE_TEXT, color: soft_color, ..TextStyle::default() };
-    let (tw, dw) = (p.text_width(&time, &bold).ceil() + 1.0, p.text_width(&day, &soft).ceil() + 1.0);
     let mark = if dot.is_some() { 14.0 } else { 0.0 };
-    let x = area.x + ((area.w - tw - IDLE_GAP - dw - mark) / 2.0).max(8.0);
+    let width = |p: &mut Painter, s: &str, st: &TextStyle| p.text_width(s, st).ceil() + 1.0;
+    let (tw, dw) = (width(p, &time, &bold), width(p, &day, &soft));
+    // Longer words in some languages: smaller, then without the day (#47).
+    let (k, show_day) = idle_fit(area.w, tw, dw, mark);
+    let (bold, soft) = (TextStyle { size: IDLE_TEXT * k, ..bold }, TextStyle { size: IDLE_TEXT * k, ..soft });
+    let tw = width(p, &time, &bold);
+    let (gap, dw) = if show_day { (IDLE_GAP * k, width(p, &day, &soft)) } else { (0.0, 0.0) };
+    let x = area.x + ((area.w - tw - gap - dw - mark) / 2.0).max(IDLE_PAD);
     p.text(&time, RectF { x, y: area.y, w: tw, h: area.h }, &bold);
-    p.text(&day, RectF { x: x + tw + IDLE_GAP, y: area.y, w: dw, h: area.h }, &soft);
-    if let Some(d) = dot {
-        p.icon(d.glyph, RectF { x: x + tw + IDLE_GAP + dw + 2.0, y: area.y, w: 12.0, h: area.h }, 9.0, d.color);
+    if show_day {
+        p.text(&day, RectF { x: x + tw + gap, y: area.y, w: dw, h: area.h }, &soft);
     }
+    if let Some(d) = dot {
+        p.icon(d.glyph, RectF { x: x + tw + gap + dw + 2.0, y: area.y, w: 12.0, h: area.h }, 9.0, d.color);
+    }
+}
+
+/// How the closed clock fits in `w`: the text's scale, and whether the day
+/// still shows. `tw` and `dw` are the time's and day's widths at full size.
+fn idle_fit(w: f32, tw: f32, dw: f32, mark: f32) -> (f32, bool) {
+    let room = w - 2.0 * IDLE_PAD;
+    let all = tw + IDLE_GAP + dw + mark;
+    if all <= room {
+        return (1.0, true);
+    }
+    let k = room / all;
+    if k >= IDLE_MIN_SCALE {
+        return (k, true);
+    }
+    ((room / (tw + mark)).min(1.0), false)
 }
 
 fn make_panel(id: PanelId, tx: &EventSender) -> Box<dyn Panel> {
@@ -213,6 +282,7 @@ fn make_panel(id: PanelId, tx: &EventSender) -> Box<dyn Panel> {
         PanelId::Music => Box::new(MusicPanel::new(tx.clone())),
         PanelId::Ai => Box::new(crate::ai::panel::AiPanel::default()),
         PanelId::Calendar => Box::new(crate::calendar::panel::CalendarPanel::new(tx)),
+        PanelId::Todo => Box::new(crate::todo::panel::TodoPanel::new()),
         PanelId::Notes => Box::new(crate::notes::panel::NotesPanel::new()),
         PanelId::Shelf => Box::new(crate::shelf::panel::ShelfPanel::new()),
         PanelId::ScreenTime => Box::new(crate::screentime::panel::TimePanel::new()),
@@ -250,6 +320,14 @@ fn panel_ids(cfg: &Config) -> Vec<PanelId> {
     if order.is_empty() { vec![PanelId::Music] } else { order }
 }
 
+/// Whether the tray icon shows: the setting, or the dock is off. With the
+/// dock off there is no other menu, so the icon is the way to Settings,
+/// Pause, Restart and Quit. A preview dock counts as on: its menu is there.
+/// Without it, a right-click on the island (or the dock) has its menu.
+fn tray_visible(cfg: &Config) -> bool {
+    cfg.general.show_tray_icon
+}
+
 /// Builds panels in config order, reusing existing ones (they keep their
 /// state and background services).
 fn arrange_panels(ids: &[PanelId], mut old: Vec<Box<dyn Panel>>, tx: &EventSender) -> Vec<Box<dyn Panel>> {
@@ -278,9 +356,10 @@ impl App {
             scale: 1.0,
             primary: true,
         });
-        let tray = Tray::add(hwnd);
+        let tray = Tray::add(hwnd, tray_visible(&cfg));
         let taskbar_created = unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) };
         crate::calendar::feeds::set_notes(cfg.calendar.notes);
+        crate::music::session::set_player(&cfg.music.player);
         let panels = arrange_panels(&panel_ids(&cfg), Vec::new(), &tx);
         config::watch::spawn(config::data_dir(), tx.clone());
         let mut app = App {
@@ -300,6 +379,8 @@ impl App {
             dwell: HoverDwell::default(),
             window_rect: RectI::default(),
             target_rect: RectI::default(),
+            area: RectI::default(),
+            reserved: None,
             paused: false,
             polling: false,
             tracking_leave: false,
@@ -308,6 +389,8 @@ impl App {
             active: 0,
             hits: Vec::new(),
             dragging: None,
+            recheck_looks: 0,
+            tab_drag: None,
             press: None,
             tab_wheel: TabWheel::default(),
             touch: None,
@@ -660,7 +743,7 @@ impl App {
     fn rest_size(&self) -> SizeClass {
         let live = self.panels.iter().any(|p| p.live().is_some());
         let island = &self.cfg.current.island;
-        rest_size(self.presence, live, island.idle, island.music_line)
+        rest_size(self.presence, live, island.idle, island.music_line, island.music_title)
     }
 
     /// Whether music started or ended while closed, for another size.
@@ -696,10 +779,11 @@ impl App {
     pub fn place(&mut self, size: SizeClass, animate: bool) -> Result<()> {
         let island = &self.cfg.current.island;
         let scale = self.monitor.scale;
-        let target = island_rect(self.monitor.rect, scale, island, size);
+        let area = self.island_area();
+        let target = island_rect(area, scale, island, size);
         let (radius, hang, shoulder) = shape_of(island, size, scale);
         let tsize = Vector2 { x: target.width() as f32, y: target.height() as f32 };
-        let frame = frame_rect(self.monitor.rect, scale, island);
+        let frame = frame_rect(area, scale, island);
         let moved = self.window_rect != frame;
         if moved {
             self.move_window(frame)?;
@@ -708,8 +792,37 @@ impl App {
         self.visual.set_shape(tsize, offset, radius, hang, shoulder, animate && !moved)?;
         self.size = size;
         self.target_rect = target;
+        self.area = area;
+        self.keep_room();
         self.update_volume_keys();
         Ok(())
+    }
+
+    /// The screen less any bar along its top (#18).
+    fn island_area(&self) -> RectI {
+        let screen = self.monitor.rect;
+        let clear = (BAR_CLEAR_DIP * self.monitor.scale).round() as i32;
+        crate::layout::island_space(screen, crate::monitors::work_area(screen), clear, self.cfg.current.island.reserve)
+    }
+
+    /// Has Windows keep the strip above the closed island free, or stop (#28).
+    fn keep_room(&mut self) {
+        let island = &self.cfg.current.island;
+        let want = island.reserve.then(|| crate::layout::reserved_strip(self.monitor.rect, self.monitor.scale, island));
+        self.reserved = taskbar::appbar::apply(self.hwnd(), taskbar::geometry::Side::Top, self.reserved, want);
+        if want.is_some() && self.reserved.is_none() {
+            log::debug("island: Windows wouldn't keep room for it");
+        }
+    }
+
+    /// A bar came, went or moved: the island goes below it, or back up.
+    fn follow_work_area(&mut self) {
+        let frame = frame_rect(self.island_area(), self.monitor.scale, &self.cfg.current.island);
+        if frame != self.window_rect
+            && let Err(e) = self.place(self.size, false)
+        {
+            log::debug(&format!("place after work area change failed: {e}"));
+        }
     }
 
     fn move_window(&mut self, r: RectI) -> Result<()> {
@@ -750,6 +863,7 @@ impl App {
         let order: Vec<PanelId> = self.panels.iter().map(|p| p.id()).collect();
         let popup_kind = self.popups.current(Self::now_ms()).cloned();
         let live = self.panels.iter().find_map(|p| p.live());
+        let glow = slim_glow(live.as_ref().map(|l| l.color), self.cfg.current.music.tint);
         // Without a picture there is no colour of its own to take.
         self.follow_music_colour(live.as_ref().filter(|l| l.art.is_some()).map(|l| l.color));
         let panels = &mut self.panels;
@@ -764,10 +878,9 @@ impl App {
                     panels[active].draw(p, area, &mut hits);
                 }
                 SizeClass::Slim => {
-                    // No room for art here: the line glows in the music's colour.
-                    if let Some(l) = &live {
-                        let c = l.color;
-                        p.round_rect(full, full.h / 2.0, crate::config::Rgba(c.0, c.1, c.2, 0xCC));
+                    // No room for art here: the line may glow in the music's colour.
+                    if let Some(c) = glow {
+                        p.round_rect(full, full.h / 2.0, c);
                     }
                 }
                 SizeClass::Idle => {
@@ -779,18 +892,21 @@ impl App {
                         popup::draw(p, full, k);
                     }
                 }
-                SizeClass::Collapsed if live.is_some() => {
+                SizeClass::Collapsed | SizeClass::Music if live.is_some() => {
                     if let Some(l) = &live {
                         let r = RectF { x: full.x + LIVE_PAD, y: (full.h - LIVE_ART) / 2.0, w: LIVE_ART, h: LIVE_ART };
                         match &l.art {
                             Some(bmp) => p.image(bmp, r, 7.0),
                             None => p.icon('\u{E8D6}', r, 13.0, l.color),
                         }
+                        if size == SizeClass::Music {
+                            draw_live_title(p, live_title_area(full), l, &theme);
+                        }
                     }
                 }
                 // A popup on its way out has nothing left to show.
                 SizeClass::Level | SizeClass::Popup => {}
-                SizeClass::Collapsed => {
+                SizeClass::Collapsed | SizeClass::Music => {
                     let indicators: Vec<_> = panels.iter().filter_map(|p| p.strip_indicator()).collect();
                     let mut x = full.x + full.w - 14.0 - 16.0 * indicators.len() as f32;
                     for ind in indicators {
@@ -828,11 +944,11 @@ impl App {
     /// Equaliser bars on the closed pill while something plays.
     fn update_bars(&mut self) {
         let live = self.panels.iter().find_map(|p| p.live());
-        let show = self.size == SizeClass::Collapsed && !self.paused && self.presence != Presence::Hidden;
+        let show = matches!(self.size, SizeClass::Collapsed | SizeClass::Music) && !self.paused && self.presence != Presence::Hidden;
         let place = match (show, live) {
             (true, Some(l)) => {
-                let (w, h) = island_size_dip(&self.cfg.current.island, SizeClass::Collapsed);
-                let sh = crate::layout::shoulder_dip(&self.cfg.current.island, SizeClass::Collapsed);
+                let (w, h) = island_size_dip(&self.cfg.current.island, self.size);
+                let sh = crate::layout::shoulder_dip(&self.cfg.current.island, self.size);
                 let s = self.monitor.scale;
                 Some(((w - sh - LIVE_PAD - 4.0 - LIVE_BARS_W) * s, (h - LIVE_BARS_H) / 2.0 * s, LIVE_BARS_H * s, s, l.color))
             }
@@ -897,6 +1013,7 @@ impl App {
         }
         overlay::set_click_through(self.hwnd(), true);
         self.dwell.block_until_leave();
+        self.end_tab_drag();
         self.dragging = None;
         self.press = None;
         self.pressed_in = false;
@@ -967,6 +1084,53 @@ impl App {
         self.redraw();
     }
 
+    /// Moves the pressed tab to the place under the pointer.
+    fn drag_tab(&mut self, x: f32) {
+        let Some((id, start, moved)) = self.tab_drag else { return };
+        // A shaky click is still a click.
+        if !moved && (x - start).abs() < 6.0 {
+            return;
+        }
+        self.tab_drag = Some((id, start, true));
+        // The dragged tab is the open one, so the island comes back to it.
+        if !moved {
+            self.select_tab(id);
+        }
+        let under = self.hits.iter().find_map(|h| match h.action {
+            Action::SelectTab(t) if x >= h.rect.x && x < h.rect.x + h.rect.w => Some(t),
+            _ => None,
+        });
+        let at = |t| self.panels.iter().position(|p| p.id() == t);
+        let (Some(from), Some(to)) = (at(id), under.and_then(at)) else { return };
+        if from == to {
+            return;
+        }
+        let active = self.panels[self.active].id();
+        let panel = self.panels.remove(from);
+        self.panels.insert(to, panel);
+        self.active = self.panels.iter().position(|p| p.id() == active).unwrap_or(0);
+        self.redraw();
+    }
+
+    /// Lets go of a tab and saves the new order; whether it had been dragged.
+    fn end_tab_drag(&mut self) -> bool {
+        let Some((_, _, moved)) = self.tab_drag.take() else { return false };
+        if moved {
+            let shown: Vec<PanelId> = self.panels.iter().map(|p| p.id()).collect();
+            let list = crate::panels::reordered(&self.cfg.current.panels, &shown);
+            let toml = crate::settings::edit::toml_array(&list);
+            let version = config::PANELS_VERSION.to_string();
+            match crate::settings::edit::save_keys("", &[("panels", &toml), ("panels_version", &version)]) {
+                Ok(_) => {
+                    self.cfg.current.panels = list;
+                    crate::settings::window::reread();
+                }
+                Err(e) => log::debug(&e),
+            }
+        }
+        moved
+    }
+
     /// A mouse message's point, from the island's top-left (pixels).
     fn island_px(&self, lparam: LPARAM) -> (i32, i32) {
         let (ox, oy) = self.island_origin();
@@ -1020,6 +1184,12 @@ impl App {
         }
         match e {
             AppEvent::ConfigChanged => self.reload_config(),
+            AppEvent::WorkArea => {
+                self.follow_work_area();
+                unsafe {
+                    SetTimer(Some(self.hwnd()), TIMER_AREA, AREA_AGAIN_MS, None);
+                }
+            }
             AppEvent::Run(cmd) => self.run_tray(cmd),
             AppEvent::OpenControls => self.open_controls(),
             AppEvent::CloseIsland => self.collapse(),
@@ -1044,6 +1214,10 @@ impl App {
                 }
             }
             AppEvent::WallpaperColours => self.on_wallpaper_colours(),
+            AppEvent::AppIcon { aumid, size, pixels } => {
+                crate::ui::app_icons::add(&self.dev, aumid, size, &pixels);
+                self.redraw();
+            }
             AppEvent::Update(s) => self.on_update(s),
             AppEvent::Identity(ref how) => {
                 self.on_identity(how);
@@ -1167,6 +1341,8 @@ impl App {
         }
         self.set_island_theme();
         crate::calendar::feeds::set_notes(self.cfg.current.calendar.notes);
+        crate::music::session::set_player(&self.cfg.current.music.player);
+        self.tray.set_visible(tray_visible(&self.cfg.current));
         let cfg = &self.cfg.current;
         taskbar::sync(cfg, &self.dev, &self.tx);
         let new_order = panel_ids(cfg);
@@ -1191,6 +1367,7 @@ impl App {
 
     fn set_paused(&mut self, paused: bool) {
         self.paused = paused;
+        taskbar::set_paused(paused);
         if paused {
             self.collapse();
         }
@@ -1292,7 +1469,7 @@ impl App {
         if unsafe { GetCursorPos(&mut pt) }.is_err() {
             return;
         }
-        if self.dragging.is_some() || self.pressed_in || self.picker.is_some() {
+        if self.dragging.is_some() || self.tab_drag.is_some() || self.pressed_in || self.picker.is_some() {
             return;
         }
         let inside = self.hot_zone().contains(pt.x, pt.y);
@@ -1408,7 +1585,7 @@ impl App {
 
     /// The tray icon's menu, at the cursor.
     fn show_app_menu(&mut self) {
-        if let Some(cmd) = self.tray.show_menu(self.paused, taskbar::enabled(), matches!(update::status(), Status::Ready(_))) {
+        if let Some(cmd) = self.tray.show_menu(self.paused, taskbar::enabled(), matches!(update::status(), Status::Ready(_)), crate::window::tray::wants_dark_menu(self.cfg.current.active_theme())) {
             self.run_tray(cmd);
         }
     }
@@ -1429,9 +1606,10 @@ impl App {
     /// The area that counts as "on the island" right now.
     fn hot_zone(&self) -> RectI {
         if self.size == SizeClass::Expanded {
-            hover_zone(self.target_rect, self.monitor.rect.top)
+            hover_zone(self.target_rect, self.area.top)
         } else {
-            self.target_rect
+            let px = |d: f32| (d * self.monitor.scale).round() as i32;
+            catch_zone(self.target_rect, self.area.top, self.monitor.rect.top, px(BAR_CLEAR_DIP), px(BAR_CATCH_DIP))
         }
     }
 
@@ -1455,6 +1633,10 @@ impl App {
                 if wparam.0 == SPI_SETDESKWALLPAPER.0 as usize {
                     self.look_at_wallpaper(true);
                 }
+                // A bar along the top came, went or moved: the island goes below it.
+                if wparam.0 == windows::Win32::UI::WindowsAndMessaging::SPI_SETWORKAREA.0 as usize {
+                    self.follow_work_area();
+                }
                 None
             }
             WM_APP_SHOW => {
@@ -1470,8 +1652,10 @@ impl App {
             }
             WM_APP_FOREGROUND => {
                 // Once more in a moment: some change after they have said so.
+                self.recheck_looks = RECHECK_LOOKS;
                 unsafe {
                     SetTimer(Some(self.hwnd()), TIMER_SETTLE, SETTLE_MS, None);
+                    SetTimer(Some(self.hwnd()), TIMER_RECHECK, RECHECK_MS, None);
                 }
                 self.on_foreground();
                 taskbar::on_foreground();
@@ -1479,6 +1663,18 @@ impl App {
             }
             WM_LBUTTONDOWN => {
                 let (x, y) = self.dip_from_lparam(lparam);
+                // A mouse may drag a tab; a finger swipes between them.
+                if self.size == SizeClass::Expanded && y < TAB_ROW_HEIGHT && !touch::from_finger() {
+                    if let Some(Action::SelectTab(id)) = hit_test(&self.hits, x, y).map(|h| h.action.clone()) {
+                        self.tab_drag = Some((id, x, false));
+                        self.press = None;
+                        self.touch = None;
+                        unsafe {
+                            SetCapture(self.hwnd());
+                        }
+                        return Some(LRESULT(0));
+                    }
+                }
                 if let Some(h) = hit_test(&self.hits, x, y).filter(|h| h.drag).cloned() {
                     unsafe {
                         SetCapture(self.hwnd());
@@ -1511,9 +1707,26 @@ impl App {
                 }
                 Some(LRESULT(0))
             }
+            WM_TIMER if wparam.0 == TIMER_AREA => {
+                unsafe {
+                    let _ = KillTimer(Some(self.hwnd()), TIMER_AREA);
+                }
+                self.follow_work_area();
+                None
+            }
             WM_TIMER if wparam.0 == TIMER_IDLE => {
                 // The next minute (redrawing sets the timer again).
                 self.redraw();
+                Some(LRESULT(0))
+            }
+            WM_TIMER if wparam.0 == TIMER_RECHECK => {
+                self.recheck_looks = self.recheck_looks.saturating_sub(1);
+                if self.recheck_looks == 0 {
+                    unsafe {
+                        let _ = KillTimer(Some(self.hwnd()), TIMER_RECHECK);
+                    }
+                }
+                self.on_foreground();
                 Some(LRESULT(0))
             }
             WM_TIMER if wparam.0 == TIMER_SETTLE => {
@@ -1641,6 +1854,7 @@ impl App {
             }
             // Taken away (another window came up): no button-up follows.
             WM_CAPTURECHANGED => {
+                self.end_tab_drag();
                 self.pressed_in = false;
                 self.dragging = None;
                 self.press = None;
@@ -1650,6 +1864,11 @@ impl App {
                     self.schedule_collapse();
                 }
                 None
+            }
+            WM_MOUSEMOVE if self.tab_drag.is_some() => {
+                let (x, _) = self.dip_from_lparam(lparam);
+                self.drag_tab(x);
+                Some(LRESULT(0))
             }
             WM_MOUSEMOVE if self.pressed_in => {
                 let (x, y) = self.dip_from_lparam(lparam);
@@ -1680,7 +1899,7 @@ impl App {
                     let _ = KillTimer(Some(self.hwnd()), TIMER_COLLAPSE);
                 }
                 self.collapse_pending = false;
-                if !self.cursor_inside() && !self.panels[self.active].holds_open() {
+                if self.tab_drag.is_none() && !self.cursor_inside() && !self.panels[self.active].holds_open() {
                     self.collapse();
                 }
                 Some(LRESULT(0))
@@ -1725,6 +1944,20 @@ impl App {
                 Some(LRESULT(0))
             }
             WM_LBUTTONUP => {
+                if self.tab_drag.is_some() {
+                    // Saved before letting go, as with sliders below.
+                    let moved = self.end_tab_drag();
+                    unsafe {
+                        let _ = ReleaseCapture();
+                    }
+                    if !moved {
+                        let (x, y) = self.island_px(lparam);
+                        self.on_click(x, y);
+                    } else if !self.cursor_inside() {
+                        self.schedule_collapse();
+                    }
+                    return Some(LRESULT(0));
+                }
                 if let Some(t) = self.touch.take() {
                     unsafe {
                         let _ = ReleaseCapture();
@@ -1774,6 +2007,11 @@ impl App {
                 if self.size == SizeClass::Expanded {
                     self.redraw();
                 }
+                Some(LRESULT(0))
+            }
+            // The tray icon's menu, also when that icon is hidden (#22).
+            WM_RBUTTONUP => {
+                self.show_app_menu();
                 Some(LRESULT(0))
             }
             WM_APP_TRAY => {
@@ -1897,6 +2135,12 @@ fn solid_of(theme: crate::config::Theme) -> crate::config::Theme {
     crate::config::Theme { backdrop: crate::config::Backdrop::Solid, tint: crate::config::Rgba(r, g, b, 0xFF), ..theme }
 }
 
+/// The thin line's glow: the music's colour, only when the island is asked
+/// to take it (Settings, Music); otherwise it keeps its own colour (#7).
+fn slim_glow(music: Option<crate::config::Rgba>, on: bool) -> Option<crate::config::Rgba> {
+    music.filter(|_| on).map(|c| crate::config::Rgba(c.0, c.1, c.2, 0xCC))
+}
+
 fn music_colour(live: Option<crate::config::Rgba>, on: bool, size: SizeClass) -> Option<crate::config::Rgba> {
     live.filter(|_| on && size != SizeClass::Expanded)
 }
@@ -1904,7 +2148,46 @@ fn music_colour(live: Option<crate::config::Rgba>, on: bool, size: SizeClass) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_song_title_goes_between_the_cover_and_the_bars() {
+        let full = RectF { x: 12.0, y: 0.0, w: 326.0, h: 34.0 };
+        let t = live_title_area(full);
+        assert!(t.x >= full.x + LIVE_PAD + LIVE_ART, "after the cover");
+        assert!(t.x + t.w <= full.x + full.w - LIVE_PAD - LIVE_BARS_W, "before the bars");
+        assert!(t.w > 200.0, "room for a title");
+    }
+
+    #[test]
+    fn a_long_clock_shrinks_to_fit_then_lets_the_day_go() {
+        // Fits: as it is.
+        assert_eq!(idle_fit(150.0, 50.0, 40.0, 14.0), (1.0, true));
+        // A little too long (Spanish "06:43 p. m." and "sab. 12 dic.", #47): smaller.
+        let (k, day) = idle_fit(150.0, 70.0, 62.0, 14.0);
+        assert!(day && k < 1.0 && k >= IDLE_MIN_SCALE);
+        assert!((70.0 + IDLE_GAP + 62.0 + 14.0) * k <= 150.0 - 2.0 * IDLE_PAD + 0.01);
+        // Far too long: the day goes, the time and dot stay whole.
+        assert_eq!(idle_fit(150.0, 70.0, 140.0, 14.0), (1.0, false));
+    }
     use crate::config::Rgba;
+
+    #[test]
+    fn the_tray_icon_can_be_hidden_with_or_without_the_dock() {
+        let mut cfg = Config::default();
+        cfg.general.show_tray_icon = false;
+        // A right-click on the island has its menu (#22).
+        assert!(!tray_visible(&cfg));
+        cfg.general.show_tray_icon = true;
+        assert!(tray_visible(&cfg));
+    }
+
+    #[test]
+    fn the_thin_line_takes_the_music_colour_only_when_asked() {
+        let song = Rgba(0xE0, 0xE0, 0xE0, 0xFF);
+        assert_eq!(slim_glow(Some(song), true), Some(Rgba(0xE0, 0xE0, 0xE0, 0xCC)));
+        assert_eq!(slim_glow(Some(song), false), None, "off: the line keeps the island's own colour");
+        assert_eq!(slim_glow(None, true), None, "nothing playing");
+    }
 
     fn notice(aumid: &str) -> PopupKind {
         PopupKind::Notification { app: "App".into(), title: "Hi".into(), aumid: aumid.into() }

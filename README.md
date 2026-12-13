@@ -88,6 +88,8 @@ Settings. Every tab can be switched on or off there.
 | **Screen time**: how long you used each app, today and in the last 7 days.<br>![Screen time](docs/pictures/screentime.png) | **Clipboard**: what you copied, to paste, pin, search or drag out.<br>![Clipboard](docs/pictures/clipboard.png) |
 | **Notifications**: the same ones as in Windows' notification centre.<br>![Notifications](docs/pictures/notifications.png) | **Quick Controls**: volume, brightness, Wi-Fi, Bluetooth, night light and more.<br>![Quick Controls](docs/pictures/controls.png) |
 
+**Todo**: tasks to tick off. Write "pay rent friday" and it gets that day; overdue ones turn red, and done ones fold away under "3 done".
+
 **Popups**: volume, brightness, microphone, Caps Lock, Bluetooth devices,
 reminders and new notifications show in the island for a moment.
 
@@ -187,7 +189,11 @@ Windows' taskbar:
 - hidden while a window is maximised, always, or never
 
 Drag apps to reorder them. Drop a file on an app to open it there. To get
-Windows' own taskbar back, right-click GenDock's tray icon. If GenDock
+Windows' own taskbar back, right-click the dock or GenDock's tray icon.
+Right-clicking the dock also gives Settings, Pause notch, Restart and Quit,
+so the tray icon can be switched off in **Settings, General** while the dock
+is on; with the dock off the icon stays, since it is then the way to Settings
+and Quit. If GenDock
 ever stops unexpectedly, Windows' taskbar comes back by itself.
 
 ## File preview

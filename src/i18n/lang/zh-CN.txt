@@ -14,6 +14,7 @@ A note before events	日程前提醒
 A thin strip at the end of the dock	程序坞末端的细条
 AI	AI
 About this PC	系统信息
+Accent colour	主题色
 Accessibility	辅助功能
 Activation	激活
 Add a time, like 6pm or tomorrow	请加上时间，例如 6pm 或 tomorrow
@@ -28,7 +29,6 @@ Animation speed	动画速度
 Anime	动漫
 App	应用
 Appearance	外观
-Apps	应用
 Apps listed in the Task Manager tab	任务管理器标签页中显示的应用数
 Apps on each screen	每个屏幕上的应用
 Apps, Windows settings and your files, by name	按名称查找应用、Windows 设置和文件
@@ -45,6 +45,8 @@ Bluetooth devices	蓝牙设备
 Bluetooth is off	蓝牙已关闭
 Bottom	底部
 Brightness	亮度
+Built-in screen	内置屏幕
+Screen {}	屏幕 {}
 Brightness can't be changed on this screen	无法更改此屏幕的亮度
 Busy	忙碌
 CPU	CPU
@@ -325,6 +327,7 @@ On GitHub, every 10 minutes; they are installed when you say so	每 10 分钟在
 On the island, 10 minutes before each one starts	在每个日程开始前 10 分钟显示在灵动岛上
 On the left, under “Settings for my calendars”, pick a calendar.	在左侧“我的日历的设置”下，选择一个日历。
 One moment	请稍候
+Only icons on the buttons	按钮上仅显示图标
 Only read: GenDock never changes your calendar.	只读：GenDock 绝不会更改你的日历。
 Only that screen's	仅该屏幕上的
 Open	打开
@@ -379,7 +382,6 @@ Quick Controls	快捷控制
 Quit	退出
 RAM	RAM
 Rain	雨
-Ready to paste; each one is kept in the data folder too	可直接粘贴；每张也会保存在数据文件夹中
 Recent	最近
 Recovery	恢复
 Reminder	提醒
@@ -422,6 +424,7 @@ Show hidden icons	显示隐藏的图标
 Show it	显示文件
 Show notch	显示刘海
 Show notifications	显示通知
+Show tray icon	显示托盘图标
 Showers	阵雨
 Shows when it's muted or in use; a click opens its settings	静音或使用中时显示；单击可打开其设置
 Shrink to a thin line so it never covers tabs	缩成细线，避免遮挡标签页
@@ -521,6 +524,7 @@ Turn on the color filter shortcut in Settings once	请先在设置中开启一�
 Type your town to see it here	输入你所在的城镇即可在此显示
 Typing	输入
 Under “Publish a calendar”, pick a calendar and “Can view all details”, then Publish.	在“发布日历”下，选择一个日历和“可以查看所有详细信息”，然后点击“发布”。
+Under the record: the apps' icons, without their names	唱片下方：应用的图标，不显示名称
 Unknown title	未知标题
 Unpin from taskbar	从任务栏取消固定
 Unread badges	未读徽章
@@ -629,6 +633,8 @@ Open network	开放网络
 Clear sky	晴
 Thin line while music plays	播放音乐时保持细线
 The closed island stays a thin line; hover it to see the music	收起的灵动岛保持为细线；悬停即可查看音乐
+Song title on the closed island	收起的灵动岛上显示歌名
+Wider while music plays, with the title and artist beside the cover	播放音乐时变宽，在封面旁显示歌名和歌手
 Windows go under the dock	窗口延伸到程序坞下方
 With Auto-hide off: maximised windows fill the screen	关闭自动隐藏时：最大化的窗口占满整个屏幕
 Line on Show desktop	显示桌面上的线条
@@ -636,3 +642,66 @@ Without it, the strip lights up only under the pointer	关闭后，该区域仅�
 Volume with the wheel	用滚轮调节音量
 Scroll over the dock to turn the volume	在程序坞上滚动以调节音量
 End task	结束任务
+Keyboard language	键盘语言
+Shown when you have more than one; a click switches	有多种时显示；单击即可切换
+Start button	开始按钮
+The Windows logo in your accent colour, or in Windows' blue	Windows 徽标使用你的主题色或 Windows 蓝色
+Windows blue	Windows 蓝色
+Keep room for the island	为灵动岛预留空间
+Maximised and snapped windows stop below it	最大化和贴靠的窗口停在它下方
+Volume per app	按应用调节音量
+No app is playing sound	没有应用在播放声音
+Length	长度
+Fitted to its apps, or along the whole edge like Windows' taskbar	适应应用，或像 Windows 任务栏一样占满整条边
+Fit	适应
+Full width	全宽
+Full over maximised windows	有最大化窗口时全宽
+Network on the dock	程序坞上的网络
+Wi-Fi or cable; a click shows how fast it is	Wi-Fi 或有线；点击显示速度
+Network speed always shown	始终显示网速
+Down and up beside the icon, every second	在图标旁显示下载和上传速度，每秒更新
+Sound on the dock	程序坞上的声音
+Its level; a click opens the volume, the wheel over it turns it	显示音量；单击打开音量，在其上滚动滚轮可调节
+Quick settings	快速设置
+Wired	有线
+Not connected	未连接
+Mono	黑白
+Quick settings button	快速设置按钮
+Never	从不
+Add a reminder, e.g. Meeting 15:30	添加提醒，例如：会议 15:30
+Volume, Wi-Fi and more in one click	一键调整音量、Wi-Fi 等
+Desktop PCs only	仅台式电脑
+Find an app	查找应用
+No app matches	没有匹配的应用
+Apps not kept	不保留的应用
+Their copies stay out of the history	它们的复制内容不进入历史记录
+None. Use the button on a clipboard item to skip its app.	无。使用剪贴板项目上的按钮可跳过其应用。
+Ready to paste; each one is saved in your Screenshots folder too	可直接粘贴；每张也会保存在“屏幕截图”文件夹中
+Without it, right-click the island for Settings and Quit	关闭后，右键单击岛以打开设置和退出
+AI apps on this PC, a website, or any program	此电脑上的 AI 应用、网站或任何程序
+Add a task, e.g. Pay rent friday	添加待办，例如：交房租 18:00
+Add your own	添加你自己的
+Apps show up here once they play something.	应用播放内容后会显示在这里。
+Assistants	助手
+Automatic	自动
+Click one to show or hide it in the AI tab	点击可在 AI 标签页中显示或隐藏
+Click to add	点击添加
+It is in the AI tab already.	它已在 AI 标签页中。
+Looking for apps on this PC…	正在查找此电脑上的应用…
+No AI apps found on this PC.	此电脑上未找到 AI 应用。
+Nothing to do	没有待办
+Or copy a website's link or a program's path, then press Paste link.	或复制网站链接或程序路径，然后按“粘贴链接”。
+Player to follow	要跟随的播放器
+The AI tab is full: hide one to add another.	AI 标签页已满：隐藏一个才能再添加。
+The clipboard has no link or program path.	剪贴板中没有链接或程序路径。
+The one playing	正在播放的那个
+Website	网站
+When several apps have music, the island shows this one	多个应用都有音乐时，岛显示这一个
+Which assistants the AI tab shows	AI 标签页显示哪些助手
+Pop up when Windows' banners are off	即使 Windows 横幅已关闭也弹出
+Turn off an app's banners in Windows to see it only here	在 Windows 中关闭某个应用的横幅，即可只在这里看到它
+Support PixelPerch	支持 PixelPerch
+Start on the dock	在程序坞上显示“开始”
+Off: the Windows key still opens Start	关闭：仍可用 Windows 键打开“开始”
+Todo	待办
+{} done	已完成 {} 项

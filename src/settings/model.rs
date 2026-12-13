@@ -3,7 +3,7 @@
 
 use std::ops::Range;
 
-use crate::config::{Backdrop, Rgba, BarApps, BatteryOpens, BarEdge, BarHide, BarMonitors, BarShape, BarSpeed, Config, Dodge, FollowMode, Idle, PANELS, Shape, SortBy, with_panel};
+use crate::config::{Backdrop, Rgba, BarApps, BatteryOpens, QuickButton, StartLogo, BarEdge, BarHide, BarMonitors, BarShape, BarSpeed, BarWidth, Config, Dodge, FollowMode, Idle, PANELS, Shape, SortBy, with_panel};
 use crate::i18n::Lang;
 use crate::layout::{OPEN_WIDTH_MIN, SLIM_H_MAX, SLIM_H_MIN};
 use crate::panels::PanelId;
@@ -33,6 +33,8 @@ pub enum Control {
     Panel(&'static str),
     /// Theme cards with colour swatches (top-level `theme`).
     Themes,
+    /// Apps whose copies the clipboard skips, as chips; × keeps them again.
+    Skipped,
     /// Muted apps as chips; × unmutes.
     Muted,
     /// Data folder path and buttons.
@@ -41,6 +43,12 @@ pub enum Control {
     Updates,
     /// Calendars followed by their link, and how to add one.
     Calendars,
+    /// The AI tab's assistants, each shown or hidden; the user's own with × (#27).
+    AiAssistants,
+    /// Assistants found on this PC, and Paste link.
+    AiAdd,
+    /// The music player the island follows.
+    Player,
     /// The languages as chips (`general.language`).
     Language,
 }
@@ -61,9 +69,26 @@ impl Row {
 }
 
 impl Control {
+    /// A switch: pressing anywhere on its row flips it.
+    pub fn flips(&self) -> bool {
+        matches!(self, Control::Toggle { .. } | Control::Panel(_))
+    }
+
     /// Shows more than one line of things, so it has a card to itself.
     pub fn is_block(&self) -> bool {
-        matches!(self, Control::Themes | Control::Muted | Control::DataFolder | Control::Updates | Control::Calendars | Control::Language)
+        matches!(
+            self,
+            Control::Themes
+                | Control::Muted
+                | Control::Skipped
+                | Control::DataFolder
+                | Control::Updates
+                | Control::Calendars
+                | Control::Language
+                | Control::AiAssistants
+                | Control::AiAdd
+                | Control::Player
+        )
     }
 }
 
@@ -119,6 +144,11 @@ pub fn pages() -> Vec<Page> {
                 row(k!("Start with Windows"), k!("Open GenDock when you sign in"), toggle("general", "start_with_windows", |c| c.general.start_with_windows)),
                 row(k!("Look for updates"), k!("On GitHub, every 10 minutes; they are installed when you say so"), toggle("general", "updates", |c| c.general.updates)),
                 row(
+                    k!("Show tray icon"),
+                    k!("Without it, right-click the island for Settings and Quit"),
+                    toggle("general", "show_tray_icon", |c| c.general.show_tray_icon),
+                ),
+                row(
                     k!("Screen"),
                     k!("Which monitor shows the island"),
                     Control::Choice {
@@ -142,6 +172,7 @@ pub fn pages() -> Vec<Page> {
                         get: |c| if c.island.dodge == Dodge::Slim { "slim" } else { "off" },
                     },
                 ),
+                row(k!("Keep room for the island"), k!("Maximised and snapped windows stop below it"), toggle("island", "reserve", |c| c.island.reserve)),
                 row(k!("Thin line thickness"), k!("How thick the line is over maximised windows"), slider("island", "slim_h", SLIM_H_MIN, SLIM_H_MAX, 1.0, "", |c| c.island.slim_h.clamp(SLIM_H_MIN, SLIM_H_MAX))),
                 row(
                     k!("When nothing is playing"),
@@ -161,6 +192,11 @@ pub fn pages() -> Vec<Page> {
                     k!("Thin line while music plays"),
                     k!("The closed island stays a thin line; hover it to see the music"),
                     toggle("island", "music_line", |c| c.island.music_line),
+                ),
+                row(
+                    k!("Song title on the closed island"),
+                    k!("Wider while music plays, with the title and artist beside the cover"),
+                    toggle("island", "music_title", |c| c.island.music_title),
                 ),
                 row(k!("Language"), k!("Of the words in the island, the dock and Settings"), Control::Language),
             ],
@@ -242,6 +278,20 @@ pub fn pages() -> Vec<Page> {
                     },
                 ).apart(),
                 row(
+                    k!("Length"),
+                    k!("Fitted to its apps, or along the whole edge like Windows' taskbar"),
+                    Control::Choice {
+                        table: "taskbar",
+                        key: "width",
+                        options: &[("fit", k!("Fit")), ("full", k!("Full width")), ("maximized", k!("Full over maximised windows"))],
+                        get: |c| match c.taskbar.width {
+                            BarWidth::Fit => "fit",
+                            BarWidth::Full => "full",
+                            BarWidth::Maximized => "maximized",
+                        },
+                    },
+                ),
+                row(
                     k!("Side"),
                     k!("The dock sits in the middle of this edge"),
                     Control::Choice {
@@ -303,8 +353,23 @@ pub fn pages() -> Vec<Page> {
                     },
                 ),
                 row(k!("Unread badges"), k!("Counts an app's new notifications on its icon"), toggle("taskbar", "badges", |c| c.taskbar.badges)).apart(),
+                row(
+                    k!("Start button"),
+                    k!("The Windows logo in your accent colour, or in Windows' blue"),
+                    Control::Choice {
+                        table: "taskbar",
+                        key: "start_logo",
+                        options: &[("accent", k!("Accent colour")), ("windows", k!("Windows blue"))],
+                        get: |c| if c.taskbar.start_logo == StartLogo::Windows { "windows" } else { "accent" },
+                    },
+                ),
+                row(k!("Start on the dock"), k!("Off: the Windows key still opens Start"), toggle("taskbar", "start", |c| c.taskbar.start)),
                 row(k!("Search on the dock"), k!("Opens Windows' search"), toggle("taskbar", "search", |c| c.taskbar.search)),
                 row(k!("Microphone on the dock"), k!("Shows when it's muted or in use; a click opens its settings"), toggle("taskbar", "mic", |c| c.taskbar.mic)),
+                row(k!("Network on the dock"), k!("Wi-Fi or cable; a click shows how fast it is"), toggle("taskbar", "network", |c| c.taskbar.network)),
+                row(k!("Network speed always shown"), k!("Down and up beside the icon, every second"), toggle("taskbar", "net_speed", |c| c.taskbar.net_speed)),
+                row(k!("Sound on the dock"), k!("Its level; a click opens the volume, the wheel over it turns it"), toggle("taskbar", "sound", |c| c.taskbar.sound)),
+                row(k!("Keyboard language"), k!("Shown when you have more than one; a click switches"), toggle("taskbar", "language", |c| c.taskbar.language)),
                 row(
                     k!("Battery opens"),
                     k!("GenDock's controls on the island, or Windows' quick settings"),
@@ -313,6 +378,20 @@ pub fn pages() -> Vec<Page> {
                         key: "battery",
                         options: &[("island", k!("Island")), ("windows", k!("Windows"))],
                         get: |c| if c.taskbar.battery == BatteryOpens::Windows { "windows" } else { "island" },
+                    },
+                ),
+                row(
+                    k!("Quick settings button"),
+                    k!("Volume, Wi-Fi and more in one click"),
+                    Control::Choice {
+                        table: "taskbar",
+                        key: "quick",
+                        options: &[("auto", k!("Desktop PCs only")), ("always", k!("Always")), ("never", k!("Never"))],
+                        get: |c| match c.taskbar.quick {
+                            QuickButton::Auto => "auto",
+                            QuickButton::Always => "always",
+                            QuickButton::Never => "never",
+                        },
                     },
                 ),
                 row(k!("Clock on the dock"), k!("The notch already shows the time when nothing is playing"), toggle("taskbar", "clock", |c| c.taskbar.clock)),
@@ -368,7 +447,7 @@ pub fn pages() -> Vec<Page> {
                             get: |c| chosen_key(SHOT_KEYS, c.screenshots.key),
                         },
                     ),
-                    row(k!("Copy screenshots"), k!("Ready to paste; each one is kept in the data folder too"), toggle("screenshots", "copy", |c| c.screenshots.copy)),
+                    row(k!("Copy screenshots"), k!("Ready to paste; each one is saved in your Screenshots folder too"), toggle("screenshots", "copy", |c| c.screenshots.copy)),
                     row(k!("Preview files with Space"), k!("In Explorer and on the desktop; arrow keys go on, Space or Esc closes"), toggle("preview", "enabled", |c| c.preview.enabled)).apart(),
                     row(k!("New wallpaper every day"), k!("From the section you switch \"Daily\" on for in the Wallpapers tab"), toggle("wallpapers", "daily", |c| c.wallpapers.daily)),
                     row(
@@ -396,6 +475,16 @@ pub fn pages() -> Vec<Page> {
                 .collect(),
         },
         Page {
+            title: k!("AI"),
+            glyph: '\u{E99A}',
+            subtitle: k!("Which assistants the AI tab shows"),
+            colour: Rgba(0x6E, 0x5B, 0xF0, 0xFF),
+            rows: vec![
+                row(k!("Assistants"), k!("Click one to show or hide it in the AI tab"), Control::AiAssistants),
+                row(k!("Add your own"), k!("AI apps on this PC, a website, or any program"), Control::AiAdd),
+            ],
+        },
+        Page {
             title: k!("Music"),
             glyph: '\u{E8D6}',
             subtitle: k!("Lyrics and colours while something plays"),
@@ -407,6 +496,8 @@ pub fn pages() -> Vec<Page> {
                     toggle("music", "lyrics", |c| c.music.lyrics),
                 ),
                 row(k!("Island in the music's colour"), k!("While something plays"), toggle("music", "tint", |c| c.music.tint)),
+                row(k!("Only icons on the buttons"), k!("Under the record: the apps' icons, without their names"), toggle("music", "icons_only", |c| c.music.icons_only)),
+                row(k!("Player to follow"), k!("When several apps have music, the island shows this one"), Control::Player),
             ],
         },
         Page {
@@ -429,6 +520,7 @@ pub fn pages() -> Vec<Page> {
                 row(k!("Paste on click"), k!("Clicking an item also pastes it where you were typing"), toggle("clipboard", "paste_on_click", |c| c.clipboard.paste_on_click)),
                 row(k!("Keep password copies"), k!("Hidden on screen and encrypted for your Windows account"), toggle("clipboard", "capture_private", |c| c.clipboard.capture_private)),
                 row(k!("Items to keep"), k!("Pinned items are always kept"), slider("clipboard", "max_items", 20.0, 500.0, 10.0, "", |c| c.clipboard.max_items as f32)),
+                row(k!("Apps not kept"), k!("Their copies stay out of the history"), Control::Skipped),
             ],
         },
         Page {
@@ -438,6 +530,11 @@ pub fn pages() -> Vec<Page> {
             colour: Rgba(0x2E, 0xAD, 0x5B, 0xFF),
             rows: vec![
                 row(k!("Show notifications"), k!("Mirror Windows notifications in the island"), toggle("notifications", "enabled", |c| c.notifications.enabled)),
+                row(
+                    k!("Pop up when Windows' banners are off"),
+                    k!("Turn off an app's banners in Windows to see it only here"),
+                    toggle("notifications", "without_banners", |c| c.notifications.without_banners),
+                ),
                 row(k!("Muted apps"), k!("These never pop up"), Control::Muted),
             ],
         },
@@ -518,7 +615,7 @@ mod tests {
             .collect();
         assert_eq!(
             keys,
-            ["enabled", "shape", "edge", "autohide", "hide", "under", "monitors", "apps", "badges", "search", "mic", "battery", "clock", "wheel_volume", "desktop", "desktop_line", "zoom", "speed", "height", "icons", "gap"]
+            ["enabled", "shape", "width", "edge", "autohide", "hide", "under", "monitors", "apps", "badges", "start_logo", "start", "search", "mic", "network", "net_speed", "sound", "language", "battery", "quick", "clock", "wheel_volume", "desktop", "desktop_line", "zoom", "speed", "height", "icons", "gap"]
         );
     }
 
@@ -549,7 +646,7 @@ mod tests {
 
     #[test]
     fn rows_are_grouped_into_cards() {
-        assert_eq!(cards_of("General"), [0..2, 2..6, 6..8, 8..9]);
+        assert_eq!(cards_of("General"), [0..3, 3..8, 8..11, 11..12]);
         // The theme cards stand alone; sizes and corners each have their own card.
         assert_eq!(cards_of("Appearance"), [0..1, 1..3, 3..7, 7..10]);
         let behaviour = cards_of("Behaviour");
@@ -582,7 +679,7 @@ mod tests {
     #[test]
     fn every_language_is_offered_after_following_windows() {
         let all = languages();
-        assert_eq!(all.len(), 11);
+        assert_eq!(all.len(), 13);
         assert_eq!(all[0], ("system", "Same as Windows"));
         assert!(all.iter().any(|&(v, name)| v == "zh-CN" && name == "简体中文"));
         for (v, _) in &all {
