@@ -715,3 +715,11 @@ A note before the new and full moon	अमावस्या और पूर्
 The day before the 1st and 15th of each lunar month	हर चंद्र माह की पहली और 15वीं तिथि से एक दिन पहले
 Save open apps as a set	खुले ऐप्स को एक सेट के रूप में सहेजें
 Set {}	सेट {}
+Prices	भाव
+Gold	सोना
+Exchange rates	विनिमय दर
+Fuel	ईंधन
+{} since yesterday	कल से {}
+No answer this time	इस बार जवाब नहीं मिला
+Updated {}	{} अपडेट हुआ
+Gold, exchange rates and fuel in Vietnam, asked only while the tab is open	वियतनाम में सोना, विनिमय दर और ईंधन, केवल टैब खुला होने पर

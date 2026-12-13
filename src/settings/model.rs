@@ -13,6 +13,7 @@ use crate::window::hotkeys::Hotkey;
 fn panel_words(id: PanelId) -> &'static str {
     match id {
         PanelId::ScreenTime => k!("Off: nothing is counted. It never leaves your PC."),
+        PanelId::Market => k!("Gold, exchange rates and fuel in Vietnam, asked only while the tab is open"),
         _ => "",
     }
 }

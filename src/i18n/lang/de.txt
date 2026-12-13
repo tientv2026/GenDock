@@ -715,3 +715,11 @@ A note before the new and full moon	Hinweis vor Neumond und Vollmond
 The day before the 1st and 15th of each lunar month	Am Tag vor dem 1. und 15. jedes Mondmonats
 Save open apps as a set	Offene Apps als Gruppe speichern
 Set {}	Gruppe {}
+Prices	Preise
+Gold	Gold
+Exchange rates	Wechselkurse
+Fuel	Kraftstoff
+{} since yesterday	{} seit gestern
+No answer this time	Diesmal keine Antwort
+Updated {}	Aktualisiert {}
+Gold, exchange rates and fuel in Vietnam, asked only while the tab is open	Gold, Wechselkurse und Kraftstoff in Vietnam, nur bei offenem Tab abgefragt

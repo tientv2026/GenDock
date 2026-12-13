@@ -358,6 +358,12 @@ of its own, and the existing files only call it.
   `icons::shell_name` (the tip), and in `buttons.rs` the dock menu's line,
   `save_set`, and removing a set when it is unpinned. Opening runs on its own
   thread, one app every 350 ms; windows are never moved.
+- **Prices tab** (`market/`): SJC's `PriceService.ashx`, Vietcombank's
+  `api/exchangerates?date=` and Petrolimex's `cms.item/search` (zone 1), read
+  by pure functions in `prices.rs`, tested with copies of their answers. Asked
+  in `on_open`, at most every 30 minutes (a minute after a failure). Each
+  day's SJC, USD and RON 95 go into `data\market.json` (8 days) for the
+  change and the line. Tab `market`, `PANELS_VERSION` 3.
 
 ## Calendars by link
 

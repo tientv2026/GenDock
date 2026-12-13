@@ -715,3 +715,11 @@ A note before the new and full moon	Nhắc trước mùng 1 và rằm
 The day before the 1st and 15th of each lunar month	Một ngày trước mùng 1 và ngày 15 mỗi tháng âm lịch
 Save open apps as a set	Lưu các ứng dụng đang mở thành bộ
 Set {}	Bộ {}
+Prices	Giá cả
+Gold	Vàng
+Exchange rates	Tỷ giá
+Fuel	Xăng dầu
+{} since yesterday	{} so với hôm qua
+No answer this time	Lần này chưa tải được
+Updated {}	Cập nhật {}
+Gold, exchange rates and fuel in Vietnam, asked only while the tab is open	Giá vàng, tỷ giá và xăng dầu ở Việt Nam, chỉ tải khi mở tab

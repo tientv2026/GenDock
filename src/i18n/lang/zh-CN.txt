@@ -715,3 +715,11 @@ A note before the new and full moon	初一和十五前提醒
 The day before the 1st and 15th of each lunar month	每个农历月初一和十五的前一天
 Save open apps as a set	将打开的应用保存为一组
 Set {}	组 {}
+Prices	价格
+Gold	黄金
+Exchange rates	汇率
+Fuel	燃油
+{} since yesterday	较昨日 {}
+No answer this time	这次没有响应
+Updated {}	更新于 {}
+Gold, exchange rates and fuel in Vietnam, asked only while the tab is open	越南的金价、汇率和油价，仅在打开此标签时获取

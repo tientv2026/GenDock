@@ -142,6 +142,7 @@ Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes
 Events from the calendars you use
 Every screen
 Every year on {} of the lunar calendar
+Exchange rates
 Extend
 Fetched from LRCLIB using only the song title and artist
 File shelf
@@ -165,6 +166,7 @@ Forest
 Found 1 event in {} ✓
 Found {} events in {} ✓
 From the section you switch "Daily" on for in the Wallpapers tab
+Fuel
 Full over maximised windows
 Full width
 GPU
@@ -188,6 +190,8 @@ Getting today's pictures…
 Ghibli
 GitHub couldn't be asked
 Glass
+Gold
+Gold, exchange rates and fuel in Vietnam, asked only while the tab is open
 Google Calendar, Outlook or Todoist, by their secret link
 Graphite
 Hang from the edge like the notch, or float above it
@@ -317,6 +321,7 @@ Night light
 Night light can't be changed on this Windows build
 No AI apps found on this PC.
 No Wi-Fi adapter
+No answer this time
 No app is playing sound
 No app matches
 No lyrics for this track
@@ -411,6 +416,7 @@ Popups
 Power and battery
 Press Enter to save
 Preview files with Space
+Prices
 Printers and scanners
 Privacy and security
 Project
@@ -596,6 +602,7 @@ Up to 8 calendars can be followed.
 Update
 Update ready
 Updated
+Updated {}
 Updates
 Updates come from the Microsoft Store
 Use GenDock's taskbar
@@ -697,6 +704,7 @@ under 1 min
 {} on the shelf
 {} pictures
 {} presentations
+{} since yesterday
 {} sound files
 {} spreadsheets
 {} videos

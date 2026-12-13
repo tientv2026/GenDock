@@ -715,3 +715,11 @@ A note before the new and full moon	Aviso antes da lua nova e da lua cheia
 The day before the 1st and 15th of each lunar month	No dia anterior ao 1º e ao 15º de cada mês lunar
 Save open apps as a set	Salvar os apps abertos como um conjunto
 Set {}	Conjunto {}
+Prices	Preços
+Gold	Ouro
+Exchange rates	Câmbio
+Fuel	Combustível
+{} since yesterday	{} desde ontem
+No answer this time	Sem resposta desta vez
+Updated {}	Atualizado {}
+Gold, exchange rates and fuel in Vietnam, asked only while the tab is open	Ouro, câmbio e combustível no Vietnã, buscados só com a aba aberta

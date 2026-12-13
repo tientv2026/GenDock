@@ -715,3 +715,11 @@ A note before the new and full moon	Напоминание перед новол
 The day before the 1st and 15th of each lunar month	За день до 1-го и 15-го числа каждого лунного месяца
 Save open apps as a set	Сохранить открытые приложения как набор
 Set {}	Набор {}
+Prices	Цены
+Gold	Золото
+Exchange rates	Курсы валют
+Fuel	Топливо
+{} since yesterday	{} со вчера
+No answer this time	На этот раз нет ответа
+Updated {}	Обновлено {}
+Gold, exchange rates and fuel in Vietnam, asked only while the tab is open	Золото, курсы и топливо во Вьетнаме, только пока вкладка открыта

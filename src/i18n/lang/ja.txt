@@ -715,3 +715,11 @@ A note before the new and full moon	新月と満月の前にお知らせ
 The day before the 1st and 15th of each lunar month	旧暦の毎月1日と15日の前日
 Save open apps as a set	開いているアプリをセットとして保存
 Set {}	セット {}
+Prices	相場
+Gold	金
+Exchange rates	為替レート
+Fuel	燃料
+{} since yesterday	昨日比 {}
+No answer this time	今回は応答がありません
+Updated {}	{} 更新
+Gold, exchange rates and fuel in Vietnam, asked only while the tab is open	ベトナムの金、為替、燃料。タブを開いている間だけ取得

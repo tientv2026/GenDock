@@ -715,3 +715,11 @@ A note before the new and full moon	Aviso antes de la luna nueva y la llena
 The day before the 1st and 15th of each lunar month	El día antes del 1 y el 15 de cada mes lunar
 Save open apps as a set	Guardar las apps abiertas como un conjunto
 Set {}	Conjunto {}
+Prices	Precios
+Gold	Oro
+Exchange rates	Tipos de cambio
+Fuel	Combustible
+{} since yesterday	{} desde ayer
+No answer this time	Sin respuesta esta vez
+Updated {}	Actualizado {}
+Gold, exchange rates and fuel in Vietnam, asked only while the tab is open	Oro, tipos de cambio y combustible en Vietnam, solo con la pestaña abierta
