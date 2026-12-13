@@ -106,7 +106,7 @@ fn windows_offers_end_task() -> bool {
 }
 
 /// The programs to end, each once, from the app's windows' (process id,
-/// program path). Never PixelPerch (`own`), and never Explorer: that would
+/// program path). Never GenDock (`own`), and never Explorer: that would
 /// take the desktop and taskbar down; its windows are closed instead.
 fn to_end(running: &[(u32, &str)], own: u32) -> Vec<u32> {
     let mut v: Vec<u32> = Vec::new();
@@ -834,15 +834,15 @@ mod tests {
 
     #[test]
     fn our_own_windows_take_the_icon_from_our_program() {
-        let own = r"E:\app\pixelperch.exe";
-        let pkg = r"shell:AppsFolder\PixelPerch!App".to_string();
+        let own = r"E:\app\gendock.exe";
+        let pkg = r"shell:AppsFolder\GenDock!App".to_string();
         // Someone else's app: pin, then its app id, then its program.
         assert_eq!(
             icon_order(Some("pin".into()), Some(pkg.clone()), r"C:\x.exe", own),
             ["pin".to_string(), pkg.clone(), r"C:\x.exe".to_string()]
         );
         // Ours (any letter case): the program first.
-        assert_eq!(icon_order(None, Some(pkg), r"e:\APP\PixelPerch.exe", own)[0], r"e:\APP\PixelPerch.exe");
+        assert_eq!(icon_order(None, Some(pkg), r"e:\APP\GenDock.exe", own)[0], r"e:\APP\GenDock.exe");
     }
 
     #[test]
@@ -861,8 +861,8 @@ mod tests {
     }
 
     #[test]
-    fn end_task_never_ends_pixelperch_or_explorer_and_ends_each_program_once() {
-        let running = [(10, "C:\\A\\app.exe"), (10, "C:\\A\\app.exe"), (11, "C:\\A\\app.exe"), (7, "C:\\Windows\\Explorer.EXE"), (5, "E:\\pp\\pixelperch.exe")];
+    fn end_task_never_ends_gendock_or_explorer_and_ends_each_program_once() {
+        let running = [(10, "C:\\A\\app.exe"), (10, "C:\\A\\app.exe"), (11, "C:\\A\\app.exe"), (7, "C:\\Windows\\Explorer.EXE"), (5, "E:\\pp\\gendock.exe")];
         assert_eq!(to_end(&running, 5), [10, 11]);
     }
 }

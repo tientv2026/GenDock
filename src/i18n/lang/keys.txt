@@ -152,6 +152,16 @@ Game Mode
 Games and videos get the whole screen
 Gap from edge
 Gap from top
+GenDock Settings
+GenDock Setup
+GenDock is removed
+GenDock is running
+GenDock is still in use: {}
+GenDock is still running and couldn't be closed: {}
+GenDock isn't in that folder any more
+GenDock needs Windows 11.
+GenDock's controls on the island, or Windows' quick settings
+GenDock's own dock
 General
 Get LibreOffice
 Getting today's pictures…
@@ -321,12 +331,12 @@ On GitHub, every 10 minutes; they are installed when you say so
 On the island, 10 minutes before each one starts
 On the left, under “Settings for my calendars”, pick a calendar.
 One moment
-Only read: PixelPerch never changes your calendar.
+Only read: GenDock never changes your calendar.
 Only that screen's
 Open
+Open GenDock when you sign in
 Open Google Calendar's settings with the button below.
 Open Outlook's shared calendar settings with the button below.
-Open PixelPerch when you sign in
 Open Todoist's integration settings with the button below.
 Open after hovering
 Open config file
@@ -351,16 +361,6 @@ Photos
 Pick an area or a window, from any app
 Pin to taskbar
 Pinned items are always kept
-PixelPerch Settings
-PixelPerch Setup
-PixelPerch is removed
-PixelPerch is running
-PixelPerch is still in use: {}
-PixelPerch is still running and couldn't be closed: {}
-PixelPerch isn't in that folder any more
-PixelPerch needs Windows 11.
-PixelPerch's controls on the island, or Windows' quick settings
-PixelPerch's own dock
 Popup time
 Popups
 Power and battery
@@ -382,8 +382,8 @@ Recovery
 Reminder
 Remote Desktop
 Remove
-Remove PixelPerch
-Remove PixelPerch from this PC?
+Remove GenDock
+Remove GenDock from this PC?
 Removing. Windows may ask for your permission…
 Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.
 Restart
@@ -495,7 +495,7 @@ This file can't be made into that format
 This file can't be read: {}
 This file couldn't be converted
 This file isn't whole ({} names)
-This is PixelPerch {}
+This is GenDock {}
 This is the newest
 This needs Microsoft Office or LibreOffice
 Thunderstorm
@@ -532,7 +532,7 @@ Update ready
 Updated
 Updates
 Updates come from the Microsoft Store
-Use PixelPerch's taskbar
+Use GenDock's taskbar
 VPN
 Version {}
 Violet
@@ -549,7 +549,7 @@ What the closed island shows
 What you copy, kept for later
 Whatever you start shows up here
 When nothing is playing
-Where PixelPerch goes
+Where GenDock goes
 Where things are kept, and the version
 Which monitor shows the island
 Which tabs the open island has, and their keys
@@ -561,7 +561,7 @@ Windows
 Windows Security
 Windows Update
 Windows asks for your permission once
-Windows asks once; PixelPerch then restarts
+Windows asks once; GenDock then restarts
 Windows behind don't show through; music colours still do
 Windows can't read that picture
 Windows couldn't join {}
