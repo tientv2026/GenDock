@@ -29,11 +29,11 @@ powershell -ExecutionPolicy Bypass -File scripts\store.ps1      # the Microsoft 
 - `#[ignore]`d tests touch the real PC (they read windows, start Office or
   LibreOffice, play with the tray). Read one before running it. Those called
   `picture_...` only draw pictures and are safe.
-- On the owner's PC, Rust is in `E:\Rust` and everything the build writes
-  belongs on `E:`, never on `C:`. `install.ps1` and `release.ps1` set this up.
-  For cargo by hand, set:
-  `RUSTUP_HOME=E:\Rust\rustup`, `CARGO_HOME=E:\Rust\cargo`,
-  `TEMP` and `TMP` = `<repo>\.tmp`, and put `E:\Rust\cargo\bin` on `PATH`.
+- On the owner's current PC, Rust is the default rustup in the user profile
+  and the repo is `S:\GenDock`; everything the build writes belongs on `S:`,
+  never on `C:`. For cargo by hand, set `CARGO_TARGET_DIR=S:\GenDock\target`
+  and `TEMP` and `TMP` = `S:\GenDock\.tmp`. The update key lives outside the
+  repo in `S:\GenDock-Keys`.
 - `app\`, `.tmp\`, `dist\` and `target\` are not in git. `app\` is the owner's
   own installed copy, **with their settings and history in `app\data`**.
 
@@ -345,14 +345,10 @@ is never logged or shown. Settings' page is `settings/calendars.rs`.
 
 ## Where it stands
 
-Renamed from PixelPerch at 1.2.7. Before GenDock's first release, on Windows:
+Renamed from PixelPerch at 1.2.7. GenDock has its own update key (signed
+words "GenDock update") and identity package 1.0.3.0. Before its first
+release, on Windows:
 
-- `scripts\make-keys.ps1`: the owner's own update key. `res\update-key.txt`
-  still holds Rover1218's public key, so no update can be offered until then.
-  Then sign a new `SIGNED` sample for `update/offer.rs`'s tests.
-- `scripts\make-package.ps1`: `package\gendock.msix` and `.cer` are still
-  PixelPerch's (old name, old exe name), so notifications can't get their
-  identity until they are made again from `package\content`.
 - `python scripts\pictures.py` and `film.py`: the README's pictures still show
   the old name and logo.
 
