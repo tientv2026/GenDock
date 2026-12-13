@@ -79,11 +79,22 @@ pub fn matches_pin(w: &TaskWindow, p: &PinKeys) -> bool {
         id.filter(|s| !s.is_empty())
     }
     match (named(p.aumid.as_deref()), named(w.aumid.as_deref())) {
-        (Some(a), Some(b)) => same(a, b),
+        (Some(a), Some(b)) => same(a, b) || install_suffix(a, b),
         // A browser's installed web app runs from the browser's program but
         // is an app of its own (#54): only its id joins it to a pin.
         _ => !w.aumid.as_deref().is_some_and(is_web_app) && p.exe.as_deref().is_some_and(|e| same_program(e, &w.exe)),
     }
+}
+
+/// Whether a pin's id `pin` is the window's id `win` with an install's
+/// suffix: Chrome's shortcut says `Chrome.4UHT...` while its main window says
+/// `Chrome`. A profile (`Chrome.UserData.Profile 1`) has dots in its suffix,
+/// so it never counts.
+fn install_suffix(pin: &str, win: &str) -> bool {
+    let (pin, win) = (pin.to_lowercase(), win.to_lowercase());
+    pin.strip_prefix(&win)
+        .and_then(|rest| rest.strip_prefix('.'))
+        .is_some_and(|rest| !rest.is_empty() && rest.chars().all(|c| c.is_ascii_alphanumeric()))
 }
 
 /// The pin a window joins: one with its own app id first, then one of its
@@ -647,6 +658,25 @@ mod tests {
         assert!(matches_pin(&browser, &edge) && matches_pin(&unnamed, &edge));
         // A pin known only by its program still takes the browser's windows.
         assert!(matches_pin(&site, &pin_exe("c:\\edge\\msedge.exe")));
+    }
+
+    #[test]
+    fn a_browser_pin_with_an_install_suffix_keeps_the_main_window() {
+        // The shortcut Windows pins names Chrome with its install's suffix;
+        // the main window names plain "Chrome", a profile names its folder.
+        let chrome = "C:\\Chrome\\chrome.exe";
+        let pin = PinKeys { aumid: Some("Chrome.4UHTGCWOR3VV7MKULKS7T7ESNE".into()), exe: Some(chrome.into()) };
+        assert!(matches_pin(&w(1, chrome, Some("Chrome")), &pin));
+        assert!(!matches_pin(&w(2, chrome, Some("Chrome.UserData.Profile5")), &pin));
+        // A pinned profile doesn't take the main window.
+        let profile = PinKeys { aumid: Some("Chrome.UserData.Profile5".into()), exe: Some(chrome.into()) };
+        assert!(!matches_pin(&w(3, chrome, Some("Chrome")), &profile));
+        let mut t = TaskList::new();
+        t.set_pins(vec![pin]);
+        t.upsert(w(1, chrome, Some("Chrome")));
+        t.upsert(w(2, chrome, Some("Chrome.UserData.Profile5")));
+        let g = t.groups();
+        assert_eq!((g.len(), g[0].windows.clone()), (2, vec![1]));
     }
 
     #[test]
