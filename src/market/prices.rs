@@ -208,7 +208,7 @@ mod tests {
             {"Title": "DO 0,05S-II", "Zone1Price": "18930", "Zone2Price": 19300}
         ]});
         let f = read_fuel(&v);
-        assert_eq!(f.iter().map(|q| (q.name.as_str(), q.sell)).collect::<Vec<_>>(), [("RON 95-III", 20850.0), ("E5 RON 92", 20110.0), ("Dầu DO 0,05S", 18930.0)]);
+        assert_eq!(f.iter().map(|q| (q.name.as_str(), q.sell)).collect::<Vec<_>>(), [("RON 95-III", 20850.0), ("E5 RON 92", 20110.0), ("DO 0,05S", 18930.0)]);
     }
 
     fn p(gold: f64, usd: f64) -> Prices {

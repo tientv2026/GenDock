@@ -268,7 +268,7 @@ mod tests {
         let p = Prices {
             gold: vec![q("SJC", Some(150.5), 152.5), q("Nhẫn 9999", Some(148.2), 150.7)],
             rates: vec![q("USD", Some(26120.0), 26480.0), q("EUR", Some(27310.0), 28760.0)],
-            fuel: vec![q("RON 95-III", None, 20850.0), q("E5 RON 92", None, 20110.0), q("Dầu DO 0,05S", None, 18930.0)],
+            fuel: vec![q("RON 95-III", None, 20850.0), q("E5 RON 92", None, 20110.0), q("DO 0,05S", None, 18930.0)],
         };
         m.seen = prices::remember(std::mem::take(&mut m.seen), today, &p);
         m.prices = Some(p);
