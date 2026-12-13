@@ -196,7 +196,7 @@ impl Panel for MarketPanel {
         let all = [
             Card { title: tr("Gold"), unit: "tr/lượng", colour: GOLD, quotes: &pr.gold, decimals: 2, pick: |s| s.gold, what: "SJC" },
             Card { title: tr("Exchange rates"), unit: "Vietcombank", colour: MONEY, quotes: &pr.rates, decimals: 0, pick: |s| s.usd, what: "USD" },
-            Card { title: tr("Fuel"), unit: "đ/lít", colour: FUEL, quotes: &pr.fuel, decimals: 0, pick: |s| s.fuel, what: "RON 95-III" },
+            Card { title: tr("Fuel"), unit: "đ/lít", colour: FUEL, quotes: &pr.fuel, decimals: 0, pick: |s| s.fuel, what: "RON 95" },
         ];
         for (i, c) in all.iter().enumerate() {
             self.draw_card(p, RectF { x: cards.x + i as f32 * (w + GAP), w, ..cards }, c, &theme);

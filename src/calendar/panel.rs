@@ -312,17 +312,21 @@ impl CalendarPanel {
     fn draw_head(&self, p: &mut Painter, r: RectF, today: Day, hits: &mut Vec<HitRegion>) {
         let theme = p.theme.clone();
         let title = TextStyle { size: 14.0, weight: 600, color: theme.text, ..TextStyle::default() };
-        p.text(&self.month.first().text("MMMM yyyy"), RectF { x: r.x + 12.0, w: r.w - 150.0, ..r }, &title);
         let on = RectF { x: r.x + r.w - BUTTON, w: BUTTON, ..r };
         let back = RectF { x: on.x - BUTTON, ..on };
+        let st = TextStyle { size: 11.5, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() };
+        let away = self.month != Month::of(today) || self.picked != today;
+        // As wide as its word needs, at least as before.
+        let today_w = (p.text_width(tr("Today"), &st).ceil() + 20.0).max(54.0);
+        // The month's name gets all but the buttons: "Tháng Mười Hai 2026" is long.
+        let used = 2.0 * BUTTON + if away { today_w + 12.0 } else { 8.0 };
+        p.text(&self.month.first().text("MMMM yyyy"), RectF { x: r.x + 12.0, w: r.w - 12.0 - used, ..r }, &TextStyle { ellipsis: true, ..title });
         for (cell, glyph, by) in [(back, GLYPH_BACK, -1), (on, GLYPH_ON, 1)] {
             p.icon(glyph, cell, 11.0, theme.text);
             hits.push(HitRegion { rect: cell, action: Action::Cal(CalAction::Move(by)), drag: false });
         }
-        if self.month != Month::of(today) || self.picked != today {
-            let st = TextStyle { size: 11.5, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() };
-            // As wide as its word needs, at least as before.
-            let w = (p.text_width(tr("Today"), &st).ceil() + 20.0).max(54.0);
+        if away {
+            let w = today_w;
             let b = RectF { x: back.x - 4.0 - w, y: r.y + 2.0, w, h: r.h - 4.0 };
             p.round_rect(b, b.h / 2.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x1F));
             p.text(tr("Today"), b, &st);
