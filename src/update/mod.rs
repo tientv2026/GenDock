@@ -22,7 +22,7 @@ use offer::{Found, Offer};
 
 pub const PAGE: &str = "https://github.com/tientv2026/GenDock";
 /// Where people can support the project with a coffee or a monthly amount.
-pub const SPONSOR: &str = "https://github.com/sponsors/Rover1218";
+pub const SPONSOR: &str = "https://tientv.com/#ung-ho";
 /// Where the newest release keeps its files. Set while building to try
 /// updates without GitHub.
 const FEED: &str = match option_env!("GENDOCK_FEED") {
