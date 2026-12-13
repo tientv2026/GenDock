@@ -221,7 +221,8 @@ impl CalendarPanel {
         p.text(&format!("{}  ·  {}", distance(d, today), trf("W{}", &[&d.week()])), RectF { y: r.y + 19.0, h: 17.0, ..side }, &line(12.0, 400, theme.subtext));
         if lunar::shown() {
             let l = lunar::of(d.number());
-            let text = format!("{}  ·  {}", trf("Lunar {}", &[&lunar::short(l)]), lunar::day_name(d.number()));
+            // The year's name, as people say it ("Đinh Mùi"); a day's can chi read like one.
+            let text = format!("{} · {}", trf("Lunar {}", &[&lunar::short(l)]), lunar::year_name(l.year));
             p.text(&text, RectF { y: r.y + 35.0, h: 19.0, ..side }, &TextStyle { ellipsis: true, ..line(12.5, 600, LUNAR) });
         } else {
             p.text(&clock_text().0, RectF { y: r.y + 35.0, h: 19.0, ..side }, &line(13.5, 600, theme.text));

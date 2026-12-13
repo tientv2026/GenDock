@@ -77,7 +77,7 @@ pub fn read_rates(v: &Value) -> Vec<Quote> {
 }
 
 /// The kinds of fuel shown, by the start of Petrolimex's own names.
-const FUELS: [(&str, &str); 3] = [("xăng ron 95-iii", "RON 95-III"), ("xăng e5 ron 92", "E5 RON 92"), ("do 0,05s", "Dầu DO 0,05S")];
+const FUELS: [(&str, &str); 3] = [("xăng ron 95-iii", "RON 95-III"), ("xăng e5 ron 92", "E5 RON 92"), ("do 0,05s", "DO 0,05S")];
 
 /// Petrolimex's answer: the price in zone 1 (most of the country).
 pub fn read_fuel(v: &Value) -> Vec<Quote> {

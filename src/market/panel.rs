@@ -123,8 +123,15 @@ impl MarketPanel {
         let r = r.inset(PAD);
         let dot = RectF { x: r.x, y: r.y + 4.0, w: 9.0, h: 9.0 };
         p.round_rect(dot, 4.5, c.colour);
-        p.text(c.title, RectF { x: r.x + 15.0, h: 18.0, w: r.w - 15.0, ..r }, &style(12.5, 700, theme.text));
-        p.text(c.unit, RectF { h: 18.0, ..r }, &TextStyle { align: Align::Right, ..style(10.5, 500, theme.subtext) });
+        let head = style(12.5, 700, theme.text);
+        let title_w = p.text_width(c.title, &head).ceil() + 2.0;
+        p.text(c.title, RectF { x: r.x + 15.0, h: 18.0, w: (r.w - 15.0).min(title_w), ..r }, &TextStyle { ellipsis: true, ..head });
+        // The unit only where it fits beside the title, never over it.
+        let unit = style(10.5, 500, theme.subtext);
+        let room = r.w - 15.0 - title_w - 8.0;
+        if p.text_width(c.unit, &unit) <= room {
+            p.text(c.unit, RectF { h: 18.0, ..r }, &TextStyle { align: Align::Right, ..unit });
+        }
         let Some(main) = c.quotes.first() else {
             let note = if self.waiting { tr("Looking…") } else { tr("No answer this time") };
             p.text(note, RectF { y: r.y + 30.0, h: 18.0, ..r }, &style(12.0, 400, theme.subtext));
@@ -139,22 +146,27 @@ impl MarketPanel {
             p.text(&trf("{} since yesterday", &[&words]), RectF { y: r.y + 53.0, h: 16.0, ..r }, &style(11.5, 600, colour));
         }
         let values = line(&self.seen, c.pick);
-        let graph = RectF { y: r.y + 74.0, h: 26.0, ..r };
-        if values.len() >= 2 {
+        // The rows sit at the bottom of the card; the line takes what is left.
+        const ROW: f32 = 19.0;
+        let rows = c.quotes.len().min(3) as f32;
+        let rows_y = r.y + r.h - rows * ROW + 2.0;
+        let graph = RectF { y: r.y + 74.0, h: (rows_y - 8.0 - (r.y + 74.0)).clamp(0.0, 26.0), ..r };
+        if values.len() >= 2 && graph.h >= 10.0 {
             let pts = spark(&values, graph);
             p.stroke(&pts, 2.0, c.colour);
             if let Some(last) = pts.last() {
                 p.circle(last.x, last.y, 3.0, c.colour);
             }
         }
-        let rows_y = r.y + 108.0;
         let cell = |p: &mut Painter, text: &str, x: f32, w: f32, y: f32, align: Align, weight: u16| {
             p.text(text, RectF { x, y, w, h: 17.0 }, &TextStyle { align, ..style(11.5, weight, theme.text) });
         };
         let col = 64.0f32.min(r.w / 3.2);
+        // Without buying prices (fuel), the name gets that column too.
+        let cols = if c.quotes.iter().any(|q| q.buy.is_some()) { 2.0 } else { 1.0 };
         for (i, q) in c.quotes.iter().take(3).enumerate() {
-            let y = rows_y + i as f32 * 19.0;
-            cell(p, &q.name, r.x, r.w - 2.0 * col, y, Align::Left, 500);
+            let y = rows_y + i as f32 * ROW;
+            cell(p, &q.name, r.x, r.w - cols * col, y, Align::Left, 500);
             if let Some(buy) = q.buy {
                 cell(p, &vn_number(buy, c.decimals), r.x + r.w - 2.0 * col, col, y, Align::Right, 400);
             }
