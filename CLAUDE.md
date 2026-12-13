@@ -1,4 +1,4 @@
-# PixelPerch: notes for coding agents and contributors
+# GenDock: notes for coding agents and contributors
 
 A Dynamic-Island-style notch and a taskbar replacement ("the dock") for
 Windows 11. One Rust program of about 2 MB, no framework, no web view. The
@@ -6,12 +6,18 @@ Windows 11. One Rust program of about 2 MB, no framework, no web view. The
 and what to watch out for. Keep it true: when you change something described
 here, change it here too.
 
+GenDock is the owner's (tientv2026) rebrand of
+[PixelPerch](https://github.com/Rover1218/PixelPerch) by Rover1218, MIT. Keep
+Rover1218's copyright line in `LICENSE`. The owner's apps are one family whose
+names start with "Gen"; the logo (`res/logo.svg`) is its mark.
+
 ## Commands
 
 ```powershell
 cargo test --quiet                      # all tests; about a second
 cargo build --release                   # 1 to 4 minutes (LTO)
 powershell -ExecutionPolicy Bypass -File scripts\install.ps1    # build, then install to .\app and start
+node scripts\make-icon.mjs              # every icon from res\logo.svg (needs Playwright)
 python scripts\pictures.py              # draws docs\pictures again (needs Pillow)
 python scripts\film.py                  # the README's film, link.png and dist\film.mp4 (needs ffmpeg too)
 powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -Version 1.2.3 -Notes "..." -Publish
@@ -146,13 +152,13 @@ Installing is per user: no administrator, an entry in `HKCU\...\Uninstall`, a
 Start menu shortcut, and the Run entry the app itself writes at its start.
 
 **Package identity** (`setup/identity.rs`). Reading notifications needs one. A
-small signed package (`package\pixelperch.msix`) with an "external location"
+small signed package (`package\gendock.msix`) with an "external location"
 gives it to the exe in its folder.
 
 - Windows ends every process of a package when the package is removed. So the
   setup must not belong to it: as built, the manifest names a package that
-  doesn't exist (`PixelPerch.SetupApp`), and installing writes the same bytes
-  with `PixelPerch.Personal`. Both names have the same length on purpose.
+  doesn't exist (`GenDock.SetupApp`), and installing writes the same bytes
+  with `GenDock.Personal`. Both names have the same length on purpose.
 - The certificate's key was destroyed after signing (`make-package.ps1`), so
   trusting it can't be abused. A new package therefore means a new certificate
   and one more administrator question for everybody. Avoid changing
@@ -168,14 +174,14 @@ is installed only on a click.
 
 - `signed_text` in `update/offer.rs` and the text in `scripts\sign-update.ps1`
   must stay the same.
-- To try updates without GitHub, build with `PIXELPERCH_FEED` set to an address
+- To try updates without GitHub, build with `GENDOCK_FEED` set to an address
   such as `http://127.0.0.1:8765/` and serve the two files there. `release.ps1`
   clears that variable.
 
 ## Making a release
 
 1. Everything committed, tests green, on the branch that is pushed.
-2. The update key is in `..\PixelPerch-Keys\update-key.txt`, next to the
+2. The update key is in `..\GenDock-Keys\update-key.txt`, next to the
    repository, never inside it. **Never print, commit or upload it.** If it is
    lost, installed copies can't be updated any more. Don't run `make-keys.ps1`
    on a PC without it: that would make a different key.
@@ -185,17 +191,19 @@ is installed only on a click.
    both files. Without `-Publish` it only fills `dist\`.
 4. If it stops after the tag was pushed, create the release by hand with the
    files in `dist\`:
-   `gh release create vX.Y.Z dist\PixelPerch-Setup.exe dist\update.json --latest`.
+   `gh release create vX.Y.Z dist\GenDock-Setup.exe dist\update.json --latest`.
 5. A release must always have both files, under exactly these names.
 
 ## The Microsoft Store's copy
 
-Live since 2026-12-08: https://apps.microsoft.com/detail/9P2959VB9726. A new
-version is a GitHub release and one upload there (Partner Center, **Start
-update**, Packages), which only the owner can do.
+Not published yet. PixelPerch's Store listing belongs to Rover1218; GenDock
+needs its own name reserved in the owner's Partner Center account, whose
+identity then goes into `package\store\AppxManifest.xml` (it holds a
+placeholder now). A new version is then a GitHub release and one upload there
+(Partner Center, **Start update**, Packages), which only the owner can do.
 
 `cargo --features store`, built and packed by `scripts\store.ps1` into
-`dist\PixelPerch-Store-<version>.msix`. It is unsigned: the Store signs it. What
+`dist\GenDock-Store-<version>.msix`. It is unsigned: the Store signs it. What
 to fill in there is in `package\store\listing.md`; its pictures come from
 `python scripts\pictures.py store`. `src/store.rs` is the only new module;
 everywhere else, look for `STORE`. What is different, and why:
@@ -308,7 +316,7 @@ When trying things in the running app on somebody's PC:
   the first zero (`first_string` in `taskmgr/sys.rs`).
 - `WM_CLOSE` to the app's windows is not "quit". `WM_APP_QUIT` is.
 - A running exe can be renamed but not deleted. Updating relies on that;
-  `pixelperch.old` is removed at the next start.
+  `gendock.old` is removed at the next start.
 - The text painter centres vertically in its rectangle. Give text only the
   height of the lines it needs.
 - Text on a composition surface must sit at whole pixels, or it shakes from one
@@ -337,8 +345,18 @@ is never logged or shown. Settings' page is `settings/calendars.rs`.
 
 ## Where it stands
 
-The owner's list of features is complete as of 1.1.3. They asked for no further
-suggestions: fix what is reported, and build something new only when asked.
+Renamed from PixelPerch at 1.2.7. Before GenDock's first release, on Windows:
+
+- `scripts\make-keys.ps1`: the owner's own update key. `res\update-key.txt`
+  still holds Rover1218's public key, so no update can be offered until then.
+  Then sign a new `SIGNED` sample for `update/offer.rs`'s tests.
+- `scripts\make-package.ps1`: `package\gendock.msix` and `.cer` are still
+  PixelPerch's (old name, old exe name), so notifications can't get their
+  identity until they are made again from `package\content`.
+- `python scripts\pictures.py` and `film.py`: the README's pictures still show
+  the old name and logo.
+
+Fix what is reported, and build something new only when asked.
 
 ## Not proven yet
 

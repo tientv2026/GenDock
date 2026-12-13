@@ -116,7 +116,7 @@ pub fn pages() -> Vec<Page> {
             subtitle: k!("Startup, updates and where the island shows"),
             colour: Rgba(0x8A, 0x8F, 0x98, 0xFF),
             rows: vec![
-                row(k!("Start with Windows"), k!("Open PixelPerch when you sign in"), toggle("general", "start_with_windows", |c| c.general.start_with_windows)),
+                row(k!("Start with Windows"), k!("Open GenDock when you sign in"), toggle("general", "start_with_windows", |c| c.general.start_with_windows)),
                 row(k!("Look for updates"), k!("On GitHub, every 10 minutes; they are installed when you say so"), toggle("general", "updates", |c| c.general.updates)),
                 row(
                     k!("Screen"),
@@ -220,11 +220,11 @@ pub fn pages() -> Vec<Page> {
         Page {
             title: k!("Taskbar"),
             glyph: '\u{E75B}',
-            subtitle: k!("PixelPerch's own dock"),
+            subtitle: k!("GenDock's own dock"),
             colour: Rgba(0x2F, 0x7F, 0xEA, 0xFF),
             rows: vec![
                 row(
-                    k!("Use PixelPerch's taskbar"),
+                    k!("Use GenDock's taskbar"),
                     k!("Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar."),
                     toggle("taskbar", "enabled", |c| c.taskbar.enabled),
                 ),
@@ -307,7 +307,7 @@ pub fn pages() -> Vec<Page> {
                 row(k!("Microphone on the dock"), k!("Shows when it's muted or in use; a click opens its settings"), toggle("taskbar", "mic", |c| c.taskbar.mic)),
                 row(
                     k!("Battery opens"),
-                    k!("PixelPerch's controls on the island, or Windows' quick settings"),
+                    k!("GenDock's controls on the island, or Windows' quick settings"),
                     Control::Choice {
                         table: "taskbar",
                         key: "battery",

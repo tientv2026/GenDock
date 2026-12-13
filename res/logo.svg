@@ -1,0 +1,59 @@
+<!-- GenDock's logo: a G whose bar is a glass dock, the island above it. Source of every icon; scripts/make-icon.mjs draws them. -->
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg"><defs>
+  <linearGradient id="bacc" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#2EE6C9"/><stop offset=".5" stop-color="#4C6FFF"/><stop offset="1" stop-color="#9B5CFF"/>
+  </linearGradient>
+  <linearGradient id="baccH" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#2EE6C9"/><stop offset=".5" stop-color="#4C6FFF"/><stop offset="1" stop-color="#9B5CFF"/>
+  </linearGradient>
+  <linearGradient id="bink" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#1A2250"/><stop offset=".55" stop-color="#121638"/><stop offset="1" stop-color="#1E1247"/>
+  </linearGradient>
+  <radialGradient id="bglowT" cx=".3" cy=".05" r=".75">
+    <stop offset="0" stop-color="#2EE6C9" stop-opacity=".55"/><stop offset=".6" stop-color="#4C6FFF" stop-opacity=".12"/><stop offset="1" stop-color="#4C6FFF" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="bglowB" cx=".85" cy="1" r=".7">
+    <stop offset="0" stop-color="#9B5CFF" stop-opacity=".6"/><stop offset="1" stop-color="#9B5CFF" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="brim" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".25" stop-color="#fff" stop-opacity=".08"/><stop offset="1" stop-color="#fff" stop-opacity=".18"/>
+  </linearGradient>
+  <linearGradient id="bglass" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset="1" stop-color="#fff" stop-opacity=".10"/>
+  </linearGradient>
+  <linearGradient id="bpill" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#20232E"/><stop offset=".5" stop-color="#05060A"/><stop offset="1" stop-color="#000"/>
+  </linearGradient>
+  <clipPath id="bclip"><path d="M276 56H748C882 56 968 142 968 276V748C968 882 882 968 748 968H276C142 968 56 882 56 748V276C56 142 142 56 276 56Z"/></clipPath>
+  <filter id="bsh" x="-30%" y="-30%" width="160%" height="180%">
+    <feDropShadow dx="0" dy="18" stdDeviation="22" flood-color="#05061A" flood-opacity=".55"/>
+  </filter>
+  <filter id="bshS" x="-30%" y="-30%" width="160%" height="180%">
+    <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#05061A" flood-opacity=".45"/>
+  </filter>
+  <filter id="bblur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="40"/></filter>
+  <filter id="bblurS" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="14"/></filter></defs>
+  <path d="M276 56H748C882 56 968 142 968 276V748C968 882 882 968 748 968H276C142 968 56 882 56 748V276C56 142 142 56 276 56Z" fill="url(#bink)"/>
+  <g clip-path="url(#bclip)">
+    <rect width="1024" height="1024" fill="url(#bglowT)"/>
+    <rect width="1024" height="1024" fill="url(#bglowB)"/>
+  </g>
+  <path d="M276 56H748C882 56 968 142 968 276V748C968 882 882 968 748 968H276C142 968 56 882 56 748V276C56 142 142 56 276 56Z" fill="none" stroke="url(#brim)" stroke-width="6"/>
+  <path d="M762 548 A250 250 0 1 1 629.3678906964727 327.2631017852683" fill="none" stroke="url(#bacc)" stroke-width="112" stroke-linecap="round" filter="url(#bblur)" opacity=".55"/>
+  <g filter="url(#bsh)">
+    <path d="M762 548 A250 250 0 1 1 629.3678906964727 327.2631017852683" fill="none" stroke="url(#bacc)" stroke-width="112" stroke-linecap="round"/>
+  </g>
+  <path d="M762 548 A250 250 0 1 1 629.3678906964727 327.2631017852683" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="10" stroke-linecap="round" transform="translate(0 -30) scale(1)" clip-path="url(#bclip)" style="mix-blend-mode:overlay"/>
+  <g filter="url(#bshS)">
+    <rect x="506" y="492" width="312" height="112" rx="56" fill="url(#bglass)"/>
+    <rect x="508" y="494" width="308" height="108" rx="54" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="3"/>
+    <rect x="552" y="526" width="44" height="44" rx="13" fill="#fff" opacity="0.75"/><rect x="630" y="526" width="44" height="44" rx="13" fill="#fff" opacity="1"/><rect x="708" y="526" width="44" height="44" rx="13" fill="#fff" opacity="0.75"/>
+  </g>
+  <g filter="url(#bshS)">
+    <rect x="402" y="128" width="220" height="76" rx="38" fill="url(#bpill)"/>
+    <rect x="405" y="131" width="214" height="70" rx="35" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="3"/>
+    <circle cx="584" cy="166" r="19.76" fill="#2EE6C9" filter="url(#bblurS)" opacity=".9"/>
+    <circle cx="584" cy="166" r="15.200000000000001" fill="#7CFFE9"/>
+    <circle cx="444" cy="166" r="9.12" fill="#fff" opacity=".22"/>
+  </g>
+  </svg>
