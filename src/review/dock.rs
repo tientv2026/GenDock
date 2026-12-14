@@ -6,15 +6,21 @@ use crate::review::{APPS, set_icon};
 
 /// As the README's dock (`picture_dock`).
 const THICK: f32 = 48.0;
+/// Where the set's button is along the dock; `scripts/review.py` says the same.
+const SET_AT: f32 = 0.51;
 
 /// As `picture`, with a set of four apps after the apps, and the pointer
 /// on it when `over`.
 fn with_set(name: &str, over: bool) {
     use crate::ui::painter::shot;
     let contents = Contents { no_start: false, search: true, tasks: 9, tray: 0, chevron: true, mic: true, lang: true, net: true, sound: false, net_speed: true, quick: false, battery: true, clock: true, desktop: true };
-    let w = layout_dock(THICK, 1200.0, false, contents, BUTTON_W).len.ceil();
+    let flat = layout_dock(THICK, 1200.0, false, contents, BUTTON_W);
+    let w = flat.len.ceil();
     let h = THICK + 10.0;
-    let lens = if over { Lens { at: w * 0.62, strength: 1.0, on: true } } else { Lens::default() };
+    // The set is the last app; review.py's pointer goes to SET_AT of the dock.
+    let set_at = flat.tasks[contents.tasks - 1].x + flat.tasks[contents.tasks - 1].w / 2.0;
+    assert!((set_at / w - SET_AT).abs() < 0.01, "the set is at {:.3} of the dock", set_at / w);
+    let lens = if over { Lens { at: set_at, strength: 1.0, on: true } } else { Lens::default() };
     let thick = THICK + lens.swell();
     let parts = layout_dock(thick, 1200.0, false, contents, BUTTON_W).moved(0.0, h - thick);
     shot::clear(name, w as u32, h as u32, |p| {

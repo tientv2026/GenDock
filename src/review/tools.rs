@@ -5,7 +5,8 @@ use super::*;
 #[test]
 #[ignore = "for scripts/review.py"]
 fn review_tools() {
-    let mut t = ToolsPanel { key: "Ctrl+Print Screen".into(), engine: Some(Engine::Office), ..ToolsPanel::new() };
+    // Ctrl+Print Screen would run into the Vietnamese title.
+    let mut t = ToolsPanel { key: "Ctrl+Shift+S".into(), engine: Some(Engine::Office), ..ToolsPanel::new() };
     t.work = Work::Ready { kind: Kind::Document, files: vec!["D:\\Du lịch\\Kế hoạch Đà Lạt.docx".into()] };
     use crate::ui::painter::shot;
     shot::tab_as("review-tools", PanelId::Tools, |p, area, hits| {

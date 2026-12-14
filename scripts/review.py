@@ -405,7 +405,7 @@ class Review:
             return (x0 + dock_w * (0.08 + 0.6 * along), H - 34), False
         if kind == "sets":
             d = self.made["review-dock-set"].width / S
-            target = ((W - d) / 2 + d * 0.62, H - 34)
+            target = ((W - d) / 2 + d * 0.51, H - 34)  # the set's button: SET_AT in src/review/dock.rs
             return glide((W / 2, H - 34), target, (local - 0.2) / 1.2), False
         return rest, False
 

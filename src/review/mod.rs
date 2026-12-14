@@ -91,7 +91,10 @@ fn review_popups() {
 #[test]
 #[ignore = "for scripts/review.py"]
 fn review_sizes_are_what_the_film_expects() {
-    // review.py draws the island's glass at these sizes.
+    // review.py draws a popup's glass at its picture's size (the body, without
+    // shoulders) with shoulders of 12 on each side.
     let cfg = IslandCfg::default();
-    assert_eq!(island_size_dip(&cfg, SizeClass::Popup), (380.0, 60.0));
+    let (w, h) = island_size_dip(&cfg, SizeClass::Popup);
+    assert_eq!((w - 2.0 * shoulder_dip(&cfg, SizeClass::Popup), h), (380.0, 60.0));
+    assert_eq!(shoulder_dip(&cfg, SizeClass::Popup), 12.0);
 }
