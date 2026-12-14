@@ -20,6 +20,7 @@ pub enum Action {
     Todo(crate::todo::panel::TodoAction),
     Note(crate::notes::panel::NoteAction),
     Widget(crate::widgets::panel::WidgetAction),
+    Market(crate::market::panel::MarketAction),
     Wall(crate::wallpaper::panel::WallAction),
     Search(crate::search::panel::SearchAction),
     Tool(crate::tools::panel::ToolAction),

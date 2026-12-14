@@ -705,3 +705,23 @@ Start on the dock	ドックにスタート
 Off: the Windows key still opens Start	オフ: Windows キーでスタートは引き続き開きます
 Todo	ToDo
 {} done	完了 {} 件
+
+# GenDock
+Every year on {} of the lunar calendar	毎年 旧暦 {}
+Lunar {}	旧暦 {}
+Lunar calendar	旧暦
+Lunar dates and Vietnam's holidays. Type a yearly day like: Giỗ ông nội 16/11 âm	旧暦の日付とベトナムの祝日。毎年の日は次のように入力: Giỗ ông nội 16/11 âm
+A note before the new and full moon	新月と満月の前にお知らせ
+The day before the 1st and 15th of each lunar month	旧暦の毎月1日と15日の前日
+Save open apps as a set	開いているアプリをセットとして保存
+Set {}	セット {}
+Prices	相場
+Gold	金
+Exchange rates	為替レート
+Fuel	燃料
+{} since yesterday	昨日比 {}
+No answer this time	今回は応答がありません
+Updated {}	{} 更新
+Gold, exchange rates and fuel in Vietnam, asked only while the tab is open	ベトナムの金、為替、燃料。タブを開いている間だけ取得
+Show messages from chat apps	チャットアプリのメッセージを表示
+Who wrote and what, for Zalo, Messenger and other chats	Zalo や Messenger などで、誰が何を書いたか

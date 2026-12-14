@@ -705,3 +705,23 @@ Start on the dock	Dock'ta Başlat
 Off: the Windows key still opens Start	Kapalı: Windows tuşu Başlat'ı yine açar
 Todo	Yapılacaklar
 {} done	{} tamamlandı
+
+# GenDock
+Every year on {} of the lunar calendar	Her yıl ay takvimine göre {}
+Lunar {}	Ay takvimi {}
+Lunar calendar	Ay takvimi
+Lunar dates and Vietnam's holidays. Type a yearly day like: Giỗ ông nội 16/11 âm	Ay takvimi tarihleri ve Vietnam bayramları. Yıllık bir gün için yazın: Giỗ ông nội 16/11 âm
+A note before the new and full moon	Yeni ay ve dolunaydan önce not
+The day before the 1st and 15th of each lunar month	Her ay ayının 1'inden ve 15'inden bir gün önce
+Save open apps as a set	Açık uygulamaları set olarak kaydet
+Set {}	Set {}
+Prices	Fiyatlar
+Gold	Altın
+Exchange rates	Döviz kurları
+Fuel	Akaryakıt
+{} since yesterday	dünden beri {}
+No answer this time	Bu sefer yanıt yok
+Updated {}	{} güncellendi
+Gold, exchange rates and fuel in Vietnam, asked only while the tab is open	Vietnam'da altın, döviz ve akaryakıt; yalnızca sekme açıkken
+Show messages from chat apps	Sohbet uygulamalarının mesajlarını göster
+Who wrote and what, for Zalo, Messenger and other chats	Zalo, Messenger ve diğer sohbetlerde kim ne yazdı

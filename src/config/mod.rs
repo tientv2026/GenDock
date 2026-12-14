@@ -215,15 +215,15 @@ impl Default for Theme {
 }
 
 /// Every tab, in the usual order.
-pub const PANELS: [&str; 15] = [
-    "music", "search", "ai", "calendar", "todo", "notes", "widgets", "wallpapers", "tools", "shelf", "taskmgr", "screentime", "clipboard", "notifications", "controls",
+pub const PANELS: [&str; 16] = [
+    "music", "search", "ai", "calendar", "todo", "notes", "widgets", "market", "wallpapers", "tools", "shelf", "taskmgr", "screentime", "clipboard", "notifications", "controls",
 ];
 
 /// Which tabs there were when `panels` was written.
-pub const PANELS_VERSION: u32 = 2;
+pub const PANELS_VERSION: u32 = 3;
 
 /// Tabs that came later, and with which version.
-const LATER_PANELS: [(&str, u32); 4] = [("notes", 1), ("shelf", 1), ("screentime", 1), ("todo", 2)];
+const LATER_PANELS: [(&str, u32); 5] = [("notes", 1), ("shelf", 1), ("screentime", 1), ("todo", 2), ("market", 3)];
 
 /// `list` with the tab `name` after the one it usually comes after (or the
 /// next one before that which is there).
@@ -339,11 +339,17 @@ pub struct AiApp {
 pub struct CalendarCfg {
     /// A note on the island shortly before a followed calendar's events.
     pub notes: bool,
+    /// Lunar dates and Vietnam's holidays in the month (`calendar/lunar.rs`).
+    pub lunar: bool,
+    /// A reminder the day before mùng 1 and rằm.
+    pub moon_notes: bool,
+    /// Yearly lunar days such as a giỗ: "16/11 Giỗ ông nội".
+    pub lunar_days: Vec<String>,
 }
 
 impl Default for CalendarCfg {
     fn default() -> Self {
-        Self { notes: true }
+        Self { notes: true, lunar: true, moon_notes: true, lunar_days: Vec::new() }
     }
 }
 
@@ -374,11 +380,13 @@ pub struct NotificationsCfg {
     /// Pops up also for apps whose banners are off in Windows, so they
     /// show only on the island (#24).
     pub without_banners: bool,
+    /// A chat app's popup shows who wrote and the message (GenDock).
+    pub chat_text: bool,
 }
 
 impl Default for NotificationsCfg {
     fn default() -> Self {
-        Self { enabled: true, muted_apps: Vec::new(), without_banners: false }
+        Self { enabled: true, muted_apps: Vec::new(), without_banners: false, chat_text: true }
     }
 }
 
@@ -585,6 +593,8 @@ pub struct TaskbarCfg {
     pub windows_pins: Option<Vec<String>>,
     /// The tray icons on the dock in the order they were dragged into (#34).
     pub tray_order: Vec<String>,
+    /// Sets of apps opened by one button (`taskbar/sets.rs`).
+    pub sets: Vec<crate::taskbar::sets::AppSet>,
 }
 
 impl Default for TaskbarCfg {
@@ -623,6 +633,7 @@ impl Default for TaskbarCfg {
             pinned: None,
             windows_pins: None,
             tray_order: Vec::new(),
+            sets: Vec::new(),
         }
     }
 }
@@ -1055,10 +1066,11 @@ speed = \"quick\"
     #[test]
     fn new_tabs_join_an_older_list_once() {
         let panels = |text: &str| parse(text).unwrap().panels;
-        assert_eq!(panels("panels = [\"controls\", \"calendar\", \"clipboard\"]"), ["controls", "calendar", "todo", "notes", "shelf", "screentime", "clipboard"]);
-        assert_eq!(panels("panels = [\"music\", \"tools\"]"), ["music", "todo", "notes", "tools", "shelf", "screentime"]);
-        assert_eq!(panels("panels = [\"music\", \"tools\"]\npanels_version = 1"), ["music", "todo", "tools"]);
-        assert_eq!(panels("panels = [\"music\", \"tools\"]\npanels_version = 2"), ["music", "tools"]);
+        assert_eq!(panels("panels = [\"controls\", \"calendar\", \"clipboard\"]"), ["controls", "calendar", "todo", "notes", "market", "shelf", "screentime", "clipboard"]);
+        assert_eq!(panels("panels = [\"music\", \"tools\"]"), ["music", "todo", "notes", "market", "tools", "shelf", "screentime"]);
+        assert_eq!(panels("panels = [\"music\", \"tools\"]\npanels_version = 1"), ["music", "todo", "market", "tools"]);
+        assert_eq!(panels("panels = [\"music\", \"tools\"]\npanels_version = 2"), ["music", "market", "tools"]);
+        assert_eq!(panels("panels = [\"music\", \"tools\"]\npanels_version = 3"), ["music", "tools"]);
     }
 
     #[test]

@@ -90,6 +90,8 @@ Settings. Every tab can be switched on or off there.
 
 **Todo**: tasks to tick off. Write "pay rent friday" and it gets that day; overdue ones turn red, and done ones fold away under "3 done".
 
+**Prices**: gold (SJC bars and 9999 rings, as PNJ sells them), Vietcombank's USD and EUR, and Petrolimex's fuel, each with its change since yesterday and a line for the last days. Asked only while the tab is open, at most every half hour.
+
 **Popups**: volume, brightness, microphone, Caps Lock, Bluetooth devices,
 reminders and new notifications show in the island for a moment.
 
@@ -125,6 +127,37 @@ type, the line above says what was understood.
 Days with a reminder have a dot. If the island is hidden at that time, for
 example behind a game, you hear the sound and see the reminder afterwards. If
 the PC was off, you see it at the next start.
+
+### Lunar calendar (âm lịch)
+
+Each day of the month shows its lunar date below it, by the Vietnamese
+calendar (Hanoi's time, so Tết is on Vietnam's day, not China's). Mùng 1 and
+rằm are marked, and the day's column says its lunar date and can chi. Vietnam's
+holidays by both calendars are listed on their days: Tết, Giỗ Tổ Hùng Vương,
+Trung thu, Quốc khánh and the others.
+
+For a day that comes back every lunar year, such as a giỗ, type it with its
+lunar date and "âm" into the box, and press Enter:
+
+| You write | You get |
+|---|---|
+| Giỗ ông nội 16/11 âm | Giỗ ông nội on the 16th of the 11th lunar month, every year |
+| 3/2 âm lịch giỗ bà | the same for the 3rd of the 2nd month |
+
+The island says your lunar days and Tết at 8:00 the day before, and mùng 1 and
+rằm too, unless that is switched off in **Settings, Calendar**. All of it is
+worked out on the PC, without going online. The lunar days are kept in
+`config.toml` as `[calendar] lunar_days`.
+
+### Messages from chat apps
+
+When Zalo, Messenger, Telegram, WhatsApp, Viber, Discord, Teams or another chat
+app sends a Windows notification, the island shows who wrote and the first line
+of what they wrote, for six seconds. A click opens the app to answer: Windows
+lets other apps read notifications, not reply to them. Only what Windows'
+notification holds is shown, and nothing leaves your PC. The web versions show
+up too when their site may send notifications. To see only the name, switch
+off **Settings, Notifications, Show messages from chat apps**.
 
 ### Your calendars
 
@@ -196,6 +229,21 @@ is on; with the dock off the icon stays, since it is then the way to Settings
 and Quit. If GenDock
 ever stops unexpectedly, Windows' taskbar comes back by itself.
 
+### Sets of apps
+
+Open the apps you work with together, such as Facebook, TikTok Studio, Zalo and
+your order sheet, then right-click the dock and pick **Save open apps as a
+set**. A button showing their icons joins the dock; one click opens them all
+again, one after another. Its tip lists the apps. GenDock only opens them; it
+doesn't move or arrange their windows. Unpin the button to delete the set. To
+rename a set or change its apps, edit `[taskbar] sets` in `config.toml`:
+
+```toml
+sets = [{ name = "Bán hàng", apps = ["shell:AppsFolder\\...!App", "C:\\Users\\me\\Sổ đơn.xlsx"] }]
+```
+
+and change its pin in `pinned` (`gendock-set:<name>`) to the same name.
+
 ## File preview
 
 Select a file in Explorer or on the desktop and press **Space**. The arrow keys
@@ -228,6 +276,7 @@ files is sent.
 |---|---|---|
 | GitHub | only with the setup file's copy: every ten minutes, with "Look for updates" on | a request for the newest version |
 | Open-Meteo | in the Widgets tab, once you typed a place | that place |
+| PNJ, Vietcombank, Petrolimex | in the Prices tab, at most every half hour while it is open | a request for today's prices |
 | Wallhaven, Picsum, Bing | in the Wallpapers tab, and once a day with "Daily" on | the section you look at |
 | LRCLIB | while music plays, with "Synced lyrics" on (off at first) | the song's title and artist |
 | Your calendar's service (Google Calendar, Outlook, Todoist) | every half hour, once you pasted its link in Settings, Calendar | a request for that calendar, by its link |

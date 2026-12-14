@@ -705,3 +705,23 @@ Start on the dock	Start auf dem Dock
 Off: the Windows key still opens Start	Aus: Die Windows-Taste öffnet Start weiterhin
 Todo	Aufgaben
 {} done	{} erledigt
+
+# GenDock
+Every year on {} of the lunar calendar	Jedes Jahr am {} des Mondkalenders
+Lunar {}	Mond {}
+Lunar calendar	Mondkalender
+Lunar dates and Vietnam's holidays. Type a yearly day like: Giỗ ông nội 16/11 âm	Mondtage und Feiertage Vietnams. Ein jährlicher Tag wird so getippt: Giỗ ông nội 16/11 âm
+A note before the new and full moon	Hinweis vor Neumond und Vollmond
+The day before the 1st and 15th of each lunar month	Am Tag vor dem 1. und 15. jedes Mondmonats
+Save open apps as a set	Offene Apps als Gruppe speichern
+Set {}	Gruppe {}
+Prices	Preise
+Gold	Gold
+Exchange rates	Wechselkurse
+Fuel	Kraftstoff
+{} since yesterday	{} seit gestern
+No answer this time	Diesmal keine Antwort
+Updated {}	Aktualisiert {}
+Gold, exchange rates and fuel in Vietnam, asked only while the tab is open	Gold, Wechselkurse und Kraftstoff in Vietnam, nur bei offenem Tab abgefragt
+Show messages from chat apps	Nachrichten aus Chat-Apps anzeigen
+Who wrote and what, for Zalo, Messenger and other chats	Wer was geschrieben hat, für Zalo, Messenger und andere Chats

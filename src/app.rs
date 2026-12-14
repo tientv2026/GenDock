@@ -287,6 +287,7 @@ fn make_panel(id: PanelId, tx: &EventSender) -> Box<dyn Panel> {
         PanelId::Shelf => Box::new(crate::shelf::panel::ShelfPanel::new()),
         PanelId::ScreenTime => Box::new(crate::screentime::panel::TimePanel::new()),
         PanelId::Widgets => Box::new(crate::widgets::panel::WidgetsPanel::new()),
+        PanelId::Market => Box::new(crate::market::panel::MarketPanel::new()),
         PanelId::Wallpapers => Box::new(crate::wallpaper::panel::WallPanel::new()),
         PanelId::Search => Box::new(crate::search::panel::SearchPanel::new()),
         PanelId::Tools => Box::new(tools::panel::ToolsPanel::new()),
@@ -359,6 +360,7 @@ impl App {
         let tray = Tray::add(hwnd, tray_visible(&cfg));
         let taskbar_created = unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) };
         crate::calendar::feeds::set_notes(cfg.calendar.notes);
+        crate::calendar::lunar::set(cfg.calendar.lunar, cfg.calendar.moon_notes, &cfg.calendar.lunar_days);
         crate::music::session::set_player(&cfg.music.player);
         let panels = arrange_panels(&panel_ids(&cfg), Vec::new(), &tx);
         config::watch::spawn(config::data_dir(), tx.clone());
@@ -1248,6 +1250,7 @@ impl App {
             | AppEvent::Lyrics { .. }
             | AppEvent::Weather { .. }
             | AppEvent::TimerEnded(_)
+            | AppEvent::Market(_)
             | AppEvent::ReminderDue
             | AppEvent::CalendarsChanged
             | AppEvent::EventSoon { .. }
@@ -1341,6 +1344,8 @@ impl App {
         }
         self.set_island_theme();
         crate::calendar::feeds::set_notes(self.cfg.current.calendar.notes);
+        let c = &self.cfg.current.calendar;
+        crate::calendar::lunar::set(c.lunar, c.moon_notes, &c.lunar_days);
         crate::music::session::set_player(&self.cfg.current.music.player);
         self.tray.set_visible(tray_visible(&self.cfg.current));
         let cfg = &self.cfg.current;

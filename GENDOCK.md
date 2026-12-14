@@ -16,6 +16,10 @@ merge takes something back.
 | Support button "Support GenDock" opens https://tientv.com/#ung-ho | `update/mod.rs` (`SPONSOR`), `settings/window.rs`, `.github/FUNDING.yml` | `support_goes_to_tientv` |
 | Vietnamese corrections ("Trang dự án", "Ủng hộ GenDock") | `i18n/lang/vi.txt` | `vietnamese_keeps_our_corrections` |
 | Dock: Store web apps in Edge (Facebook, TikTok) and each Chrome profile get their own button; Chrome's main window stays on its pin | `taskbar/tasks.rs` (`matches_pin`, `pin_for`, `install_suffix`) | `store_web_apps_in_edge_get_their_own_button`, `each_chrome_profile_gets_its_own_button_and_the_main_window_its_pin`, `a_store_web_app_joins_its_own_pin` |
+| Lunar calendar: lunar dates, Vietnam's holidays, yearly lunar days as reminders | `calendar/lunar.rs`, hooks in `calendar/panel.rs`, `app.rs` | `the_lunar_calendar_is_wired_in_and_knows_tet` |
+| Sets of apps on the dock, opened with one click | `taskbar/sets.rs`, hooks in `pins.rs`, `icons.rs`, `buttons.rs`, `taskbar/mod.rs` | `sets_of_apps_are_hooked_into_the_dock` |
+| Prices tab: gold (PNJ), Vietcombank rates, Petrolimex fuel | `market/`, tab `market` | `the_prices_tab_is_a_tab` |
+| Chat apps' notifications show sender and message | `notifications/chat.rs`, hooks in `notifications/panel.rs`, `popups/mod.rs` | `chat_apps_show_who_wrote_and_what` |
 
 Adding a GenDock feature or fix: add its row here and its test in
 `src/gendock.rs` in the same pull request.

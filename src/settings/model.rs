@@ -13,6 +13,7 @@ use crate::window::hotkeys::Hotkey;
 fn panel_words(id: PanelId) -> &'static str {
     match id {
         PanelId::ScreenTime => k!("Off: nothing is counted. It never leaves your PC."),
+        PanelId::Market => k!("Gold, exchange rates and fuel in Vietnam, asked only while the tab is open"),
         _ => "",
     }
 }
@@ -508,6 +509,8 @@ pub fn pages() -> Vec<Page> {
             rows: vec![
                 row(k!("Your calendars"), k!("Google Calendar, Outlook or Todoist, by their secret link"), Control::Calendars),
                 row(k!("A note before events"), k!("On the island, 10 minutes before each one starts"), toggle("calendar", "notes", |c| c.calendar.notes)),
+                row(k!("Lunar calendar"), k!("Lunar dates and Vietnam's holidays. Type a yearly day like: Giỗ ông nội 16/11 âm"), toggle("calendar", "lunar", |c| c.calendar.lunar)),
+                row(k!("A note before the new and full moon"), k!("The day before the 1st and 15th of each lunar month"), toggle("calendar", "moon_notes", |c| c.calendar.moon_notes)),
             ],
         },
         Page {
@@ -535,6 +538,7 @@ pub fn pages() -> Vec<Page> {
                     k!("Turn off an app's banners in Windows to see it only here"),
                     toggle("notifications", "without_banners", |c| c.notifications.without_banners),
                 ),
+                row(k!("Show messages from chat apps"), k!("Who wrote and what, for Zalo, Messenger and other chats"), toggle("notifications", "chat_text", |c| c.notifications.chat_text)),
                 row(k!("Muted apps"), k!("These never pop up"), Control::Muted),
             ],
         },

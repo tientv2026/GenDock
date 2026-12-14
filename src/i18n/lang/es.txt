@@ -705,3 +705,23 @@ Start on the dock	Inicio en el dock
 Off: the Windows key still opens Start	Desactivado: la tecla Windows sigue abriendo Inicio
 Todo	Tareas
 {} done	{} hechas
+
+# GenDock
+Every year on {} of the lunar calendar	Cada año el {} del calendario lunar
+Lunar {}	Lunar {}
+Lunar calendar	Calendario lunar
+Lunar dates and Vietnam's holidays. Type a yearly day like: Giỗ ông nội 16/11 âm	Fechas lunares y festivos de Vietnam. Para un día anual, escribe: Giỗ ông nội 16/11 âm
+A note before the new and full moon	Aviso antes de la luna nueva y la llena
+The day before the 1st and 15th of each lunar month	El día antes del 1 y el 15 de cada mes lunar
+Save open apps as a set	Guardar las apps abiertas como un conjunto
+Set {}	Conjunto {}
+Prices	Precios
+Gold	Oro
+Exchange rates	Tipos de cambio
+Fuel	Combustible
+{} since yesterday	{} desde ayer
+No answer this time	Sin respuesta esta vez
+Updated {}	Actualizado {}
+Gold, exchange rates and fuel in Vietnam, asked only while the tab is open	Oro, tipos de cambio y combustible en Vietnam, solo con la pestaña abierta
+Show messages from chat apps	Mostrar mensajes de apps de chat
+Who wrote and what, for Zalo, Messenger and other chats	Quién escribió y qué, en Zalo, Messenger y otros chats

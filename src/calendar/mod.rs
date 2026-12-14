@@ -3,6 +3,7 @@
 pub mod dates;
 pub mod feeds;
 pub mod ics;
+pub mod lunar;
 pub mod panel;
 pub mod remind;
 pub mod words;

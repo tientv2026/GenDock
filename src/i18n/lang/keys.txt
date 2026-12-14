@@ -4,6 +4,7 @@
 1 event
 7 days
 A note before events
+A note before the new and full moon
 A thin strip at the end of the dock
 AI
 AI apps on this PC, a website, or any program
@@ -140,6 +141,8 @@ Energy saver
 Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes
 Events from the calendars you use
 Every screen
+Every year on {} of the lunar calendar
+Exchange rates
 Extend
 Fetched from LRCLIB using only the song title and artist
 File shelf
@@ -163,6 +166,7 @@ Forest
 Found 1 event in {} ✓
 Found {} events in {} ✓
 From the section you switch "Daily" on for in the Wallpapers tab
+Fuel
 Full over maximised windows
 Full width
 GPU
@@ -186,6 +190,8 @@ Getting today's pictures…
 Ghibli
 GitHub couldn't be asked
 Glass
+Gold
+Gold, exchange rates and fuel in Vietnam, asked only while the tab is open
 Google Calendar, Outlook or Todoist, by their secret link
 Graphite
 Hang from the edge like the notch, or float above it
@@ -260,6 +266,9 @@ Looking for apps on this PC…
 Looking outside…
 Looking…
 Looking… Windows may ask for your location first
+Lunar calendar
+Lunar dates and Vietnam's holidays. Type a yearly day like: Giỗ ông nội 16/11 âm
+Lunar {}
 Lyrics and colours while something plays
 Magnifier
 Main screen
@@ -312,6 +321,7 @@ Night light
 Night light can't be changed on this Windows build
 No AI apps found on this PC.
 No Wi-Fi adapter
+No answer this time
 No app is playing sound
 No app matches
 No lyrics for this track
@@ -406,6 +416,7 @@ Popups
 Power and battery
 Press Enter to save
 Preview files with Space
+Prices
 Printers and scanners
 Privacy and security
 Project
@@ -432,6 +443,7 @@ Restart
 Right
 Rose
 Same as Windows
+Save open apps as a set
 Saved as {}
 Saved just now
 Saved {} ago
@@ -451,6 +463,7 @@ Search the web for “{}”
 Second screen only
 Secured
 Set up
+Set {}
 Setting up
 Settings
 Settings and clipboard history live here
@@ -461,6 +474,7 @@ Show Windows' taskbar
 Show desktop
 Show hidden icons
 Show it
+Show messages from chat apps
 Show notch
 Show notifications
 Show tray icon
@@ -522,6 +536,7 @@ The AI tab is full: hide one to add another.
 The Windows logo in your accent colour, or in Windows' blue
 The clipboard has no link or program path.
 The closed island stays a thin line; hover it to see the music
+The day before the 1st and 15th of each lunar month
 The dock sits in the middle of this edge
 The last ones show here
 The link didn't answer: check the internet connection, or copy it again.
@@ -588,6 +603,7 @@ Up to 8 calendars can be followed.
 Update
 Update ready
 Updated
+Updated {}
 Updates
 Updates come from the Microsoft Store
 Use GenDock's taskbar
@@ -617,6 +633,7 @@ Which assistants the AI tab shows
 Which monitor shows the island
 Which tabs the open island has, and their keys
 While something plays
+Who wrote and what, for Zalo, Messenger and other chats
 Wi-Fi
 Wi-Fi is off
 Wi-Fi or cable; a click shows how fast it is
@@ -689,6 +706,7 @@ under 1 min
 {} on the shelf
 {} pictures
 {} presentations
+{} since yesterday
 {} sound files
 {} spreadsheets
 {} videos

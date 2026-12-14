@@ -345,6 +345,37 @@ When trying things in the running app on somebody's PC:
   lists are read on threads of their own, a switch is waited for (`until`), and
   the panel skips states from before its last click (`is_old`).
 
+## GenDock's own features
+
+Not in PixelPerch. Upstream is merged in now and then, so each lives in files
+of its own, and the existing files only call it.
+
+- **Lunar calendar** (`calendar/lunar.rs`): pure, no crate imports, so
+  `rustc --edition 2024 --test src/calendar/lunar.rs` tests it on any OS. Hồ
+  Ngọc Đức's method in UTC+7; its month starts match an ephemeris for
+  1990..2060. `[calendar] lunar`, `moon_notes`, `lunar_days`. Lunar days and
+  Tết become ordinary reminders at 8:00 the day before (`remind_lunar` in
+  `calendar/panel.rs`); `data\lunar-told.json` keeps which were added, so a
+  removed one stays removed.
+- **Sets of apps** (`taskbar/sets.rs`): `[taskbar] sets`, pinned as
+  `gendock-set:<name>`. Hooks only: `pins::launch` and `pins::keys_for` (no
+  windows), `icons::shell_icon` (the four icons composed) and
+  `icons::shell_name` (the tip), and in `buttons.rs` the dock menu's line,
+  `save_set`, and removing a set when it is unpinned. Opening runs on its own
+  thread, one app every 350 ms; windows are never moved.
+- **Prices tab** (`market/`): PNJ's `get-gold-price` (SJC's own site
+  is behind Cloudflare), Vietcombank's
+  `api/exchangerates?date=` and Petrolimex's `cms.item/search` (zone 1), read
+  by pure functions in `prices.rs`, tested with copies of their answers. Asked
+  in `on_open`, at most every 30 minutes (a minute after a failure). Each
+  day's SJC, USD and RON 95 go into `data\market.json` (8 days) for the
+  change and the line. Tab `market`, `PANELS_VERSION` 3.
+- **Messages from chat apps** (`notifications/chat.rs`): pure `popup_lines`
+  turns a chat app's notification into sender and first line (`[notifications]
+  chat_text`), shown for `SHOWS_MS`. Hooks: `take_list` in
+  `notifications/panel.rs` and `duration` in `popups/mod.rs`. No replying:
+  Windows' listener can't, and driving the apps' windows is declined.
+
 ## Calendars by link
 
 `calendar/ics.rs` reads iCalendar files (repeats by the `rrule` crate; zones by

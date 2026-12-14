@@ -705,3 +705,23 @@ Start on the dock	독에 시작 단추
 Off: the Windows key still opens Start	끄기: Windows 키로 계속 시작을 열 수 있습니다
 Todo	할 일
 {} done	완료 {}개
+
+# GenDock
+Every year on {} of the lunar calendar	매년 음력 {}
+Lunar {}	음력 {}
+Lunar calendar	음력
+Lunar dates and Vietnam's holidays. Type a yearly day like: Giỗ ông nội 16/11 âm	음력 날짜와 베트남 공휴일. 매년 돌아오는 날은 이렇게 입력: Giỗ ông nội 16/11 âm
+A note before the new and full moon	초하루와 보름 전에 알림
+The day before the 1st and 15th of each lunar month	매 음력 달 1일과 15일 하루 전
+Save open apps as a set	열린 앱을 세트로 저장
+Set {}	세트 {}
+Prices	시세
+Gold	금
+Exchange rates	환율
+Fuel	연료
+{} since yesterday	어제 대비 {}
+No answer this time	이번에는 응답이 없습니다
+Updated {}	{} 업데이트
+Gold, exchange rates and fuel in Vietnam, asked only while the tab is open	베트남의 금, 환율, 연료. 탭을 열었을 때만 가져옵니다
+Show messages from chat apps	채팅 앱의 메시지 표시
+Who wrote and what, for Zalo, Messenger and other chats	Zalo, Messenger 등에서 누가 무엇을 보냈는지

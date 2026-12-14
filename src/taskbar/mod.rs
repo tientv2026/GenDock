@@ -32,6 +32,7 @@ pub mod peek;
 mod peekbar;
 mod quick;
 pub mod pins;
+pub mod sets;
 pub mod tasks;
 mod tip;
 pub mod tray;
@@ -366,6 +367,7 @@ fn run(job: Deferred) {
 
 /// Starts, changes or stops the taskbar to match `cfg.taskbar`.
 pub fn sync(cfg: &Config, dev: &RenderDevice, tx: &EventSender) {
+    sets::set_all(&cfg.taskbar.sets);
     run(Deferred::Sync(Box::new(cfg.clone()), dev.clone(), tx.clone()));
 }
 

@@ -18,6 +18,7 @@ mod gendock;
 mod kept;
 mod layout;
 mod log;
+mod market;
 mod monitors;
 mod music;
 mod net;
