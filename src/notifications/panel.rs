@@ -413,3 +413,8 @@ mod tests {
         crate::ui::painter::shot::tab(PanelId::Notifications, |p, area, hits| panel.draw(p, area, hits));
     }
 }
+
+// GenDock: the review film's pictures (src/review).
+#[cfg(test)]
+#[path = "../review/notifications.rs"]
+mod review;

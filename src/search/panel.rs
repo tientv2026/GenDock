@@ -592,3 +592,8 @@ mod tests {
         crate::ui::painter::shot::tab(PanelId::Search, |p, area, hits| s.draw(p, area, hits));
     }
 }
+
+// GenDock: the review film's pictures (src/review).
+#[cfg(test)]
+#[path = "../review/search.rs"]
+mod review;

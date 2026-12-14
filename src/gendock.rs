@@ -189,6 +189,37 @@ mod tests {
         assert_eq!((who.as_str(), what.as_str()), ("Lan", "Chiều nay họp nhé"));
     }
 
+    #[test]
+    fn the_review_films_pictures_are_hooked_into_their_tabs() {
+        assert!(read("src/main.rs").contains("mod review;"));
+        assert!(read("src/ui/painter.rs").contains("NP_LANG"));
+        for tab in ["calendar", "todo", "notes", "widgets", "tools", "clipboard", "search", "notifications", "music", "screentime", "shelf"] {
+            let hook = format!("#[path = \"../review/{tab}.rs\"]");
+            assert!(read(&format!("src/{tab}/panel.rs")).contains(&hook), "{tab}");
+        }
+        assert!(read("src/taskbar/bar.rs").contains("#[path = \"../review/dock.rs\"]"));
+        assert!(read("scripts/review.py").contains("review_"));
+    }
+
+    #[test]
+    fn the_screenshot_key_never_runs_under_a_long_title() {
+        use crate::layout::RectF;
+        let inner = RectF { x: 10.0, y: 0.0, w: 250.0, h: 120.0 };
+        // "Ảnh chụp màn hình" is about 105 DIP wide.
+        let b = crate::tools::panel::key_box(inner, 105.0);
+        assert!(b.x >= 10.0 + 105.0 && b.x + b.w <= 10.0 + 250.0 - 28.0);
+        assert_eq!(crate::tools::panel::key_box(inner, 400.0).w, 0.0);
+        assert!(read("src/tools/panel.rs").contains("key_box(inner, title_w)"));
+    }
+
+    #[test]
+    fn pictures_write_dates_in_the_language_they_are_drawn_in() {
+        assert!(read("src/taskbar/clock.rs").contains("NP_LOCALE"));
+        assert!(!read("src/taskbar/clock.rs").contains("FormatEx(PCWSTR::null()"));
+        assert!(!read("src/calendar/dates.rs").contains("(PCWSTR::null(), ENUM_DATE") && !read("src/calendar/dates.rs").contains("GetLocaleInfoEx(PCWSTR::null()"));
+        assert!(read("scripts/pictures.py").contains("NP_LOCALE"));
+    }
+
     // --- This list itself ------------------------------------------------------
 
     #[test]

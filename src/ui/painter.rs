@@ -620,6 +620,10 @@ pub mod shot {
     }
 
     fn keep(name: &str, w: u32, h: u32, back: Rgba, f: impl FnOnce(&mut Painter)) {
+        // GenDock: NP_LANG draws in another language (scripts/review.py).
+        if let Some(lang) = std::env::var("NP_LANG").ok().and_then(|c| crate::i18n::Lang::from_code(&c)) {
+            crate::i18n::set(lang);
+        }
         let px = drawn(&device(), (w * SCALE, h * SCALE), SCALE as f32, (0, 0), back, f);
         if let Some(dir) = std::env::var_os("NP_SHOTS") {
             std::fs::write(std::path::Path::new(&dir).join(format!("{name}-{}x{}.raw", w * SCALE, h * SCALE)), px).unwrap();

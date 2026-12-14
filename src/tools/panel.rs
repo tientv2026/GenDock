@@ -200,7 +200,9 @@ impl ToolsPanel {
         head(p, r, tr("Screenshot"));
         let inner = r.inset(PAD);
         let st = TextStyle { size: 11.0, color: theme.subtext, align: Align::Right, ..TextStyle::default() };
-        p.text(&self.key, RectF { h: HEAD, w: inner.w - 28.0, ..inner }, &st);
+        // GenDock: the key starts after the title, so a long title never runs under it.
+        let title_w = p.text_width(tr("Screenshot"), &TextStyle { size: 12.5, weight: 600, ..TextStyle::default() }).ceil();
+        p.text(&self.key, key_box(inner, title_w), &TextStyle { ellipsis: true, ..st });
         corner(p, r, GLYPH_FOLDER, 13.0, ToolAction::Folder, hits);
         let y = inner.y + HEAD + 8.0;
         let w = (inner.w - GAP) / 2.0;
@@ -293,6 +295,13 @@ pub fn fitted(px: (u32, u32), r: RectF) -> RectF {
 fn fit(p: &Painter, label: &str, least: f32) -> f32 {
     let st = TextStyle { size: 12.5, weight: 600, ..TextStyle::default() };
     (p.text_width(label, &st).ceil() + 2.0 * CHIP_PAD + 8.0).max(least)
+}
+
+/// Where the screenshot key is written: right of the title, left of the
+/// corner button (GenDock).
+pub(crate) fn key_box(inner: RectF, title_w: f32) -> RectF {
+    let x = inner.x + title_w + 10.0;
+    RectF { x, h: HEAD, w: (inner.x + inner.w - 28.0 - x).max(0.0), ..inner }
 }
 
 fn head(p: &mut Painter, r: RectF, title: &str) {
@@ -490,3 +499,8 @@ mod tests {
         });
     }
 }
+
+// GenDock: the review film's pictures (src/review).
+#[cfg(test)]
+#[path = "../review/tools.rs"]
+mod review;

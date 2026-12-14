@@ -669,3 +669,8 @@ mod tests {
         });
     }
 }
+
+// GenDock: the review film's pictures (src/review).
+#[cfg(test)]
+#[path = "../review/clipboard.rs"]
+mod review;

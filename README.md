@@ -12,7 +12,7 @@
 
 ### [⬇ Download GenDock-Setup.exe](https://github.com/tientv2026/GenDock/releases/latest/download/GenDock-Setup.exe)
 
-![The island opens with music, a reminder is typed, a file is dropped on the shelf, and the pointer goes along the dock](docs/pictures/film.webp)
+![A quick tour: the island opens on each tab, a reminder is typed, files go on the shelf, chat messages pop up, and the dock with a set of apps](docs/pictures/film.webp)
 
 </div>
 
@@ -92,11 +92,15 @@ Settings. Every tab can be switched on or off there.
 
 **Prices**: gold (SJC bars and 9999 rings, as PNJ sells them), Vietcombank's USD and EUR, and Petrolimex's fuel, each with its change since yesterday and a line for the last days. Asked only while the tab is open, at most every half hour.
 
+<img src="docs/pictures/market.png" width="560" alt="The Prices tab: gold, exchange rates and fuel">
+
 **Popups**: volume, brightness, microphone, Caps Lock, Bluetooth devices,
 reminders and new notifications show in the island for a moment.
 
 **Colours**: in **Settings, Appearance** there are several sets. "Wallpaper"
 takes its colour from your desktop picture and changes with it.
+
+<img src="docs/pictures/settings.png" width="720" alt="GenDock's Settings, page Appearance">
 
 *The pictures are drawn by the app itself with made-up content.*
 
@@ -149,6 +153,8 @@ rằm too, unless that is switched off in **Settings, Calendar**. All of it is
 worked out on the PC, without going online. The lunar days are kept in
 `config.toml` as `[calendar] lunar_days`.
 
+<img src="docs/pictures/lunar.png" width="560" alt="The calendar with lunar dates, and a yearly giỗ typed with its lunar date">
+
 ### Messages from chat apps
 
 When Zalo, Messenger, Telegram, WhatsApp, Viber, Discord, Teams or another chat
@@ -158,6 +164,8 @@ lets other apps read notifications, not reply to them. Only what Windows'
 notification holds is shown, and nothing leaves your PC. The web versions show
 up too when their site may send notifications. To see only the name, switch
 off **Settings, Notifications, Show messages from chat apps**.
+
+<img src="docs/pictures/chat.png" width="560" alt="A Zalo message on the island: who wrote and the first line">
 
 ### Your calendars
 
@@ -243,6 +251,8 @@ sets = [{ name = "Bán hàng", apps = ["shell:AppsFolder\\...!App", "C:\\Users\\
 ```
 
 and change its pin in `pinned` (`gendock-set:<name>`) to the same name.
+
+<img src="docs/pictures/sets.png" width="720" alt="A set of apps on the dock, its tip listing the apps">
 
 ## File preview
 

@@ -31,6 +31,8 @@ mod support;
 mod taskbar;
 mod popups;
 mod presence;
+#[cfg(test)]
+mod review;
 mod preview;
 mod render;
 mod screentime;
