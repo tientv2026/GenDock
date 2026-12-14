@@ -14,10 +14,6 @@
 
 ![The island opens with music, a reminder is typed, a file is dropped on the shelf, and the pointer goes along the dock](docs/pictures/film.webp)
 
-[![The review video: every feature of GenDock in seven minutes, in Vietnamese](docs/pictures/review.jpg)](https://github.com/tientv2026/GenDock/releases/download/v1.2.9/GenDock-review-1080p.mp4)
-
-**[▶ Watch the review](https://github.com/tientv2026/GenDock/releases/download/v1.2.9/GenDock-review-1080p.mp4)** (7 minutes, Full HD, in Vietnamese)
-
 </div>
 
 GenDock sits at the top of your screen as a small pill with the time. Point
