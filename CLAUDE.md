@@ -361,8 +361,10 @@ of its own, and the existing files only call it.
   `gendock-set:<name>`. Hooks only: `pins::launch` and `pins::keys_for` (no
   windows), `icons::shell_icon` (the four icons composed) and
   `icons::shell_name` (the tip), and in `buttons.rs` the dock menu's line,
-  `save_set`, and removing a set when it is unpinned. Opening runs on its own
-  thread, one app every 350 ms; windows are never moved.
+  `save_set`, removing a set when it is unpinned, and `click_task` opening
+  `set_menu` (a glass menu, `MenuOf::Set`, from the pure `sets::lines`).
+  "Open all" runs on its own thread, one app every 350 ms; windows are never
+  moved.
 - **Prices tab** (`market/`): PNJ's `get-gold-price` (SJC's own site
   is behind Cloudflare), Vietcombank's
   `api/exchangerates?date=` and Petrolimex's `cms.item/search` (zone 1), read

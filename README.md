@@ -233,9 +233,10 @@ ever stops unexpectedly, Windows' taskbar comes back by itself.
 
 Open the apps you work with together, such as Facebook, TikTok Studio, Zalo and
 your order sheet, then right-click the dock and pick **Save open apps as a
-set**. A button showing their icons joins the dock; one click opens them all
-again, one after another. Its tip lists the apps. GenDock only opens them; it
-doesn't move or arrange their windows. Unpin the button to delete the set. To
+set**. A button showing their icons joins the dock. A click opens it like a
+folder: its apps in a list, the running ones in bold. Pick one to bring it
+forward or open it, or **Open all** to open them all, one after another.
+GenDock only opens them; it doesn't move or arrange their windows. Unpin the button to delete the set. To
 rename a set or change its apps, edit `[taskbar] sets` in `config.toml`:
 
 ```toml

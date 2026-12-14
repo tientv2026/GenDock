@@ -71,6 +71,8 @@ pub enum MenuOf {
     Tray(TrayId),
     /// The keyboard languages.
     Lang,
+    /// A set of apps (GenDock), by its name.
+    Set(String),
 }
 
 /// Whether a click should open `kind`, given when a flyout last closed.

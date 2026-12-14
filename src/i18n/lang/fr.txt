@@ -725,3 +725,4 @@ Updated {}	Mis à jour {}
 Gold, exchange rates and fuel in Vietnam, asked only while the tab is open	Or, taux de change et carburant au Vietnam, demandés seulement onglet ouvert
 Show messages from chat apps	Afficher les messages des apps de discussion
 Who wrote and what, for Zalo, Messenger and other chats	Qui a écrit et quoi, pour Zalo, Messenger et autres
+Open all	Tout ouvrir

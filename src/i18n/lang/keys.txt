@@ -386,6 +386,7 @@ Open Google Calendar's settings with the button below.
 Open Outlook's shared calendar settings with the button below.
 Open Todoist's integration settings with the button below.
 Open after hovering
+Open all
 Open config file
 Open corners
 Open data folder

@@ -262,6 +262,9 @@ pub(super) enum MenuCmd {
     Language(isize),
     /// Keep the apps that are open as a new set on the dock.
     SaveSet,
+    /// Open this pin entry: an app of a set that has no button, or the
+    /// whole set.
+    Launch(String),
 }
 
 pub(super) struct MenuItem {
@@ -449,6 +452,11 @@ impl Host {
     /// windows flyout).
     pub(super) fn click_task(&mut self, i: usize, g: usize, anchor: Option<RectI>) {
         let Some(group) = self.bar_groups(i).get(g).cloned() else { return };
+        // A set opens like a folder.
+        if let Some(name) = self.pin_entry(&group).as_deref().and_then(sets::name_of) {
+            self.set_menu(i, name.to_string(), anchor);
+            return;
+        }
         match click_action(&group, self.tasks.active()) {
             TaskClick::Launch => self.launch_group(&group),
             TaskClick::Activate(h) => winwatch::activate(h),
@@ -522,6 +530,32 @@ impl Host {
         }
         let anchor = self.bars[i].part_on_screen(BarHit::More);
         self.toggle_menu(i, MenuOf::More, items, anchor);
+    }
+
+    /// A set's apps, the running ones in bold: picking one acts like a
+    /// click on its button (or opens it), the last line opens them all.
+    fn set_menu(&mut self, i: usize, name: String, anchor: Option<RectI>) {
+        let Some(set) = sets::find(&name) else { return };
+        let groups = self.bar_groups(i);
+        let on_dock: Vec<(String, String, bool)> = groups.iter().filter_map(|g| Some((g.key.clone(), self.launch_entry(g)?, !g.windows.is_empty()))).collect();
+        let px = icons::native_icon_px(MENU_ICON, self.bars[i].monitor.scale);
+        let mut items: Vec<MenuItem> = sets::lines(&set, &on_dock)
+            .into_iter()
+            .map(|l| {
+                let label = icons::shell_name(&l.entry).unwrap_or_else(|| sets::plain_name(&l.entry));
+                let icon = match l.key.as_deref().and_then(|k| groups.iter().find(|g| g.key == k)) {
+                    Some(g) => self.icons.get(&self.dev, &g.key, &self.icon_sources(g), px),
+                    None => self.icons.get(&self.dev, &l.entry, std::slice::from_ref(&l.entry), px),
+                };
+                let cmd = match l.key {
+                    Some(k) => MenuCmd::Open(k),
+                    None => MenuCmd::Launch(l.entry),
+                };
+                MenuItem { label, glyph: None, icon, bold: l.running, cmd }
+            })
+            .collect();
+        items.push(MenuItem { label: tr("Open all").into(), glyph: Some(GLYPH_SET), icon: None, bold: false, cmd: MenuCmd::Launch(sets::entry(&name)) });
+        self.toggle_menu(i, MenuOf::Set(name), items, anchor);
     }
 
     /// The keyboard languages, the one in use in bold; picking one switches.
@@ -638,12 +672,16 @@ impl Host {
             }
             MenuCmd::Open(key) => {
                 if let Some(g) = find(&key) {
-                    let anchor = self.bars[i].part_on_screen(BarHit::More);
+                    // From the "more" list, or from a set's, where the app has its own button.
+                    let anchor = self.bars[i].part_on_screen(BarHit::More).or_else(|| self.bars[i].part_on_screen(BarHit::Task(g)));
                     self.click_task(i, g, anchor);
                 }
             }
             MenuCmd::Run(c) => self.tx.send(AppEvent::Run(c)),
             MenuCmd::SaveSet => self.save_set(i),
+            MenuCmd::Launch(entry) => {
+                pins::launch(&entry);
+            }
             MenuCmd::Start(exe) => crate::controls::system::open(&exe),
             MenuCmd::SetAutohide(on) => self.save("autohide", if on { "true" } else { "false" }),
             MenuCmd::Language(hkl) => {

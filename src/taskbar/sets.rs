@@ -2,9 +2,11 @@
 //! once, such as "Bán hàng" with Facebook, TikTok Studio, Zalo and a sheet.
 //!
 //! A set is kept in `[taskbar] sets` and sits among the pins as
-//! `gendock-set:<name>`. Its button has no windows of its own; a click opens
-//! each app the way its own pin would, one after another. Nothing here moves
-//! or arranges the apps' windows (see CLAUDE.md, "Decisions already made").
+//! `gendock-set:<name>`. Its button has no windows of its own. A click opens
+//! it like a folder: a glass list of its apps, the running ones in bold, where
+//! one click brings an app forward or opens it, and a last line opens them
+//! all, one after another. Nothing here moves or arranges the apps' windows
+//! (see CLAUDE.md, "Decisions already made").
 
 use std::sync::Mutex;
 use std::time::Duration;
@@ -67,6 +69,30 @@ pub fn open(name: &str) -> bool {
         }
     });
     true
+}
+
+/// One app in a set's list: its pin entry, and the dock's button for it
+/// (group key) when the dock has one, with whether it runs.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Line {
+    pub entry: String,
+    pub key: Option<String>,
+    pub running: bool,
+}
+
+/// The set's list, given the dock's buttons as (key, entry, running).
+pub fn lines(set: &AppSet, on_dock: &[(String, String, bool)]) -> Vec<Line> {
+    set.apps
+        .iter()
+        .take(MOST)
+        .filter(|a| name_of(a).is_none())
+        .map(|a| {
+            let same = || on_dock.iter().filter(|(_, e, _)| e.eq_ignore_ascii_case(a));
+            // A running button beats a pin of the same app.
+            let best = same().find(|(_, _, r)| *r).or_else(|| same().next());
+            Line { entry: a.clone(), key: best.map(|(k, _, _)| k.clone()), running: best.is_some_and(|(_, _, r)| *r) }
+        })
+        .collect()
 }
 
 /// What the button's tip says: the set's name and its apps.
@@ -153,6 +179,22 @@ pub fn compose(px: u32, icons: &[(u32, u32, Vec<u8>)]) -> Vec<u8> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn a_sets_list_knows_which_apps_run() {
+        let set = AppSet { name: "Work".into(), apps: vec![r"C:\Zalo.exe".into(), r"shell:AppsFolder\FB!App".into(), "gendock-set:Other".into(), r"D:\Sheet.xlsx".into()] };
+        let dock = vec![
+            ("pin".to_string(), r"c:\zalo.exe".to_string(), false),
+            ("zalo".to_string(), r"c:\zalo.exe".to_string(), true),
+            ("fb-pin".to_string(), r"shell:AppsFolder\FB!App".to_string(), false),
+        ];
+        let l = lines(&set, &dock);
+        assert_eq!(l.len(), 3, "a set inside a set is left out");
+        assert_eq!((l[0].key.as_deref(), l[0].running), (Some("zalo"), true));
+        assert_eq!((l[1].key.as_deref(), l[1].running), (Some("fb-pin"), false));
+        assert_eq!((l[2].key.as_deref(), l[2].running), (None, false));
+    }
+
     use super::*;
 
     fn set(name: &str, apps: &[&str]) -> AppSet {

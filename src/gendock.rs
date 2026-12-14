@@ -170,6 +170,7 @@ mod tests {
         assert!(read("src/taskbar/pins.rs").contains("sets::"), "pins.rs: launch and keys_for");
         assert!(read("src/taskbar/icons.rs").contains("sets::"), "icons.rs: the set's icon and tip");
         assert!(read("src/taskbar/buttons.rs").contains("MenuCmd::SaveSet"), "buttons.rs: the dock menu's line");
+        assert!(read("src/taskbar/buttons.rs").contains("self.set_menu("), "buttons.rs: a click opens the set's list");
         assert!(crate::taskbar::sets::name_of("gendock-set:Work").is_some());
     }
 

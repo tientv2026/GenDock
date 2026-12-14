@@ -725,3 +725,4 @@ Updated {}	Atualizado {}
 Gold, exchange rates and fuel in Vietnam, asked only while the tab is open	Ouro, câmbio e combustível no Vietnã, buscados só com a aba aberta
 Show messages from chat apps	Mostrar mensagens de apps de chat
 Who wrote and what, for Zalo, Messenger and other chats	Quem escreveu e o quê, no Zalo, Messenger e outros chats
+Open all	Abrir todos
