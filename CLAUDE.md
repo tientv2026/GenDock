@@ -26,6 +26,7 @@ node scripts\make-icon.mjs              # every icon from res\logo.svg (needs Pl
 python scripts\pictures.py              # draws docs\pictures again (needs Pillow)
 python scripts\film.py                  # the README's film, link.png and dist\film.mp4 (needs ffmpeg too)
 python scripts\review.py                # GenDock's review film in Vietnamese, its SRT and script, into dist\review
+python scripts\review.py readme         # the README's quick film in English, docs\pictures\film.webp (film.py still makes link.png)
 powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -Version 1.2.3 -Notes "..." -Publish
 powershell -ExecutionPolicy Bypass -File scripts\store.ps1      # the Microsoft Store's package, into dist
 ```
@@ -374,7 +375,9 @@ of its own, and the existing files only call it.
 - **Review film** (`src/review/`, `scripts/review.py`): `review_` tests draw
   each tab with Vietnamese made-up content, hooked into the tab's module by
   one `#[path]` line at its end; `NP_LANG=vi` draws the words in Vietnamese.
-  They also give the README's pictures of GenDock's features (`pictures.py`).
+  They also give the README's pictures of GenDock's features (`pictures.py`)
+  and its quick film. Pictures set `NP_LOCALE` so dates follow the language,
+  not the PC (`taskbar::clock::locale`, tests only).
 - **Messages from chat apps** (`notifications/chat.rs`): pure `popup_lines`
   turns a chat app's notification into sender and first line (`[notifications]
   chat_text`), shown for `SHOWS_MS`. Hooks: `take_list` in

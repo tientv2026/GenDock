@@ -12,7 +12,7 @@
 
 ### [⬇ Download GenDock-Setup.exe](https://github.com/tientv2026/GenDock/releases/latest/download/GenDock-Setup.exe)
 
-![The island opens with music, a reminder is typed, a file is dropped on the shelf, and the pointer goes along the dock](docs/pictures/film.webp)
+![A quick tour: the island opens on each tab, a reminder is typed, files go on the shelf, chat messages pop up, and the dock with a set of apps](docs/pictures/film.webp)
 
 </div>
 

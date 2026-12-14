@@ -21,6 +21,8 @@ merge takes something back.
 | Prices tab: gold (PNJ), Vietcombank rates, Petrolimex fuel | `market/`, tab `market` | `the_prices_tab_is_a_tab` |
 | Chat apps' notifications show sender and message | `notifications/chat.rs`, hooks in `notifications/panel.rs`, `popups/mod.rs` | `chat_apps_show_who_wrote_and_what` |
 | Review film in Vietnamese and the README's pictures of GenDock's features: `review_` tests with Vietnamese content, `NP_LANG` for the words | `src/review/`, one `#[path]` line at the end of each tab's `panel.rs` and of `taskbar/bar.rs`, `NP_LANG` in `ui/painter.rs` (`shot::keep`), `scripts/review.py`, `scripts/pictures.py` | `the_review_films_pictures_are_hooked_into_their_tabs` |
+| The screenshot key starts after the tile's title (Vietnamese "Ảnh chụp màn hình" ran under it) | `tools/panel.rs` (`key_box`) | `the_screenshot_key_never_runs_under_a_long_title` |
+| Pictures write dates and times in their own language (`NP_LOCALE`, tests only), not the PC's | `taskbar/clock.rs` (`locale`), `calendar/dates.rs`, `scripts/pictures.py` | `pictures_write_dates_in_the_language_they_are_drawn_in` |
 
 Adding a GenDock feature or fix: add its row here and its test in
 `src/gendock.rs` in the same pull request.

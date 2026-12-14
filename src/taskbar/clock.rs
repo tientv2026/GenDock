@@ -5,6 +5,19 @@ use windows::Win32::Globalization::{DATE_LONGDATE, DATE_SHORTDATE, ENUM_DATE_FOR
 use windows::Win32::System::SystemInformation::GetLocalTime;
 use windows::core::{PCWSTR, w};
 
+/// The locale dates and times are written in: the user's own (null), or in
+/// tests NP_LOCALE, so the README's pictures don't depend on the PC (GenDock).
+pub fn locale() -> PCWSTR {
+    #[cfg(test)]
+    {
+        static NAME: std::sync::OnceLock<Option<windows::core::HSTRING>> = std::sync::OnceLock::new();
+        if let Some(name) = NAME.get_or_init(|| std::env::var("NP_LOCALE").ok().map(windows::core::HSTRING::from)) {
+            return PCWSTR(name.as_ptr());
+        }
+    }
+    PCWSTR::null()
+}
+
 const MINUTE_MS: u32 = 60_000;
 
 /// Milliseconds from `sec:ms` past the minute to the next minute (1..=60000).
@@ -34,27 +47,27 @@ pub fn clock_text_short() -> (String, String) {
 pub fn time_of(minute: u16) -> String {
     let t = SYSTEMTIME { wHour: minute / 60 % 24, wMinute: minute % 60, ..Default::default() };
     let mut buf = [0u16; 64];
-    let n = unsafe { GetTimeFormatEx(PCWSTR::null(), TIME_NOSECONDS, Some(&t), PCWSTR::null(), Some(&mut buf)) };
+    let n = unsafe { GetTimeFormatEx(locale(), TIME_NOSECONDS, Some(&t), PCWSTR::null(), Some(&mut buf)) };
     wide_to_string(&buf, n)
 }
 
 // A null locale name is LOCALE_NAME_USER_DEFAULT.
 fn time_text(flags: TIME_FORMAT_FLAGS) -> String {
     let mut buf = [0u16; 64];
-    let n = unsafe { GetTimeFormatEx(PCWSTR::null(), flags, None, PCWSTR::null(), Some(&mut buf)) };
+    let n = unsafe { GetTimeFormatEx(locale(), flags, None, PCWSTR::null(), Some(&mut buf)) };
     wide_to_string(&buf, n)
 }
 
 fn date_text() -> String {
     let mut buf = [0u16; 64];
-    let n = unsafe { GetDateFormatEx(PCWSTR::null(), DATE_SHORTDATE, None, PCWSTR::null(), Some(&mut buf), PCWSTR::null()) };
+    let n = unsafe { GetDateFormatEx(locale(), DATE_SHORTDATE, None, PCWSTR::null(), Some(&mut buf), PCWSTR::null()) };
     wide_to_string(&buf, n)
 }
 
 /// Today in short, with its weekday ("Mon 7 Dec").
 pub fn day_text() -> String {
     let mut buf = [0u16; 64];
-    let n = unsafe { GetDateFormatEx(PCWSTR::null(), ENUM_DATE_FORMATS_FLAGS(0), None, w!("ddd d MMM"), Some(&mut buf), PCWSTR::null()) };
+    let n = unsafe { GetDateFormatEx(locale(), ENUM_DATE_FORMATS_FLAGS(0), None, w!("ddd d MMM"), Some(&mut buf), PCWSTR::null()) };
     wide_to_string(&buf, n)
 }
 
@@ -62,7 +75,7 @@ pub fn day_text() -> String {
 /// clock's tip.
 pub fn long_date() -> String {
     let mut buf = [0u16; 128];
-    let n = unsafe { GetDateFormatEx(PCWSTR::null(), DATE_LONGDATE, None, PCWSTR::null(), Some(&mut buf), PCWSTR::null()) };
+    let n = unsafe { GetDateFormatEx(locale(), DATE_LONGDATE, None, PCWSTR::null(), Some(&mut buf), PCWSTR::null()) };
     wide_to_string(&buf, n)
 }
 

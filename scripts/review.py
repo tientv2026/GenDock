@@ -2,6 +2,8 @@
 drawn by the app's own code with made-up content, like the README's film.
 
     python scripts/review.py        (needs Pillow, numpy and ffmpeg; takes some minutes)
+    python scripts/review.py stills (only the stills, SRT and script)
+    python scripts/review.py readme (the README's quick film in English: docs/pictures/film.webp)
 
 It writes into dist/review/:
 - GenDock-review-film.mp4  1920x1080, 30 fps, silent (the voice is added later)
@@ -87,6 +89,33 @@ SCENES = [
     dict(kind="outro", dur=6.0,
          say="GenDock miễn phí. Tải về tại github chấm com, tientv2026, GenDock."),
 ]
+# The README's film: the same, quick, in English and without words to say.
+QUICK = 2.0
+README = [
+    dict(kind="intro", dur=2.6),
+    dict(kind="tab", tab="music", shots=["tab-music"], text="Point at the notch. It opens.", dur=3.0),
+    dict(kind="type", tab="calendar", shots="film-calendar", text="Type a reminder in your own words", dur=5.4),
+    dict(kind="tab", tab="calendar", shots=["review-calendar-tet"], text="Lunar dates and Vietnam's holidays", new=True, dur=2.8),
+    dict(kind="tab", tab="todo", shots=["tab-todo"], text="To-dos", dur=QUICK),
+    dict(kind="tab", tab="notes", shots=["tab-notes"], text="Notes", dur=QUICK),
+    dict(kind="tab", tab="widgets", shots=["tab-widgets"], text="Weather, drives and a timer", dur=QUICK),
+    dict(kind="tab", tab="market", shots=["tab-market"], text="Gold, exchange rates and fuel prices", new=True, dur=2.6),
+    dict(kind="tab", tab="wallpapers", shots=["tab-wallpapers"], text="Wallpapers", dur=QUICK),
+    dict(kind="tab", tab="tools", shots=["tab-tools"], text="Screenshots and file conversion", dur=QUICK),
+    dict(kind="shelf", tab="shelf", text="Drop files on it, take them out anywhere", dur=6.0),
+    dict(kind="tab", tab="taskmgr", shots=["tab-taskmgr"], text="Task Manager", dur=QUICK),
+    dict(kind="tab", tab="screentime", shots=["tab-screentime"], text="Screen time", dur=QUICK),
+    dict(kind="tab", tab="clipboard", shots=["tab-clipboard"], text="Clipboard history", dur=QUICK),
+    dict(kind="tab", tab="ai", shots=["tab-ai"], text="AI, one click away", dur=QUICK),
+    dict(kind="tab", tab="controls", shots=["tab-controls"], text="Quick Controls", dur=QUICK),
+    dict(kind="tab", tab="search", shots=["tab-search"], text="Search with Alt+Space", dur=QUICK),
+    dict(kind="tab", tab="notifications", shots=["tab-notifications"], text="Notifications", dur=QUICK),
+    dict(kind="popup", shots=["review-popup-zalo", "review-popup-messenger"], text="Chat messages: who wrote, and what", new=True, dur=5.0),
+    dict(kind="dock", text="And a glass dock for your apps", dur=5.0),
+    dict(kind="sets", text="Sets: several apps with one click", new=True, dur=4.0),
+    dict(kind="settings", pages=["settings-general", "settings-appearance", "settings-taskbar", "settings-tabs"], dur=6.0),
+    dict(kind="outro", dur=3.0),
+]
 RATE = 3.4  # syllables a second, read calmly
 
 
@@ -96,14 +125,16 @@ def font(name, dip):
 
 def length(scene):
     """As long as its words take, and a moment more; at least what it shows."""
+    if "say" not in scene:
+        return scene["dur"]
     words = len(scene["say"].split())
     least = {"type": 7.0, "popup": 6.5, "shelf": 6.5, "dock": 6.0, "sets": 6.0, "settings": 11.0}.get(scene["kind"], 4.5)
     return max(scene.get("dur", 0), least, words / RATE + 1.1)
 
 
-def timeline():
+def timeline(scenes=SCENES):
     t = 0.0
-    for s in SCENES:
+    for s in scenes:
         s["at"], s["len"] = t, length(s)
         t += s["len"]
     return t
@@ -130,8 +161,11 @@ def ssml_free(text):
 
 
 class Review:
-    def __init__(self, made):
+    def __init__(self, made, scenes=None, english=False):
         self.made = made
+        self.scenes = scenes or SCENES
+        self.english = english
+        self.new = "NEW" if english else NEW
         self.back = wallpaper(W * S, H * S)
         glass = self.back.filter(ImageFilter.GaussianBlur(30 * S))
         self.glass = Image.blend(glass, Image.new("RGB", glass.size, TINT[:3]), TINT[3] / 255)
@@ -144,7 +178,7 @@ class Review:
             print(f"review: {len(centres)} tab icons found, not {len(PANELS)}; the pointer goes to the middle", file=sys.stderr)
         self.cards = {}
         self.photo = self.dragged(made["review-shelf-one"])
-        timeline()
+        timeline(self.scenes)
         self.changes = self.sizes()
 
     # --- pieces ---------------------------------------------------------------
@@ -156,7 +190,7 @@ class Review:
             img = Image.new("RGBA", (W * S, 64 * S))
             d = ImageDraw.Draw(img)
             tw = d.textlength(text, font=f)
-            tag_w = (d.textlength(NEW, font=tag_f) + 18 * S) if new else 0
+            tag_w = (d.textlength(self.new, font=tag_f) + 18 * S) if new else 0
             x = (img.width - tw - (tag_w + 12 * S if new else 0)) / 2
             y = img.height // 2
             d.text((x, y), text, font=f, fill=(0, 0, 0, 160), anchor="lm")
@@ -166,7 +200,7 @@ class Review:
             if new:
                 tx = x + tw + 12 * S
                 d.rounded_rectangle([tx, y - 12 * S, tx + tag_w, y + 12 * S], 12 * S, fill=TEAL + (255,))
-                d.text((tx + tag_w / 2, y), NEW, font=tag_f, fill=(8, 30, 34, 255), anchor="mm")
+                d.text((tx + tag_w / 2, y), self.new, font=tag_f, fill=(8, 30, 34, 255), anchor="mm")
             self.cards[key] = img
         return self.cards[key]
 
@@ -200,7 +234,7 @@ class Review:
     def sizes(self):
         """When the island changes size, and to what: [(time, size, scene)]."""
         out = []
-        for s in SCENES:
+        for s in self.scenes:
             at, kind = s["at"], s["kind"]
             if kind in ("tab", "type", "shelf"):
                 out.append((at, self.open_size, s))
@@ -213,7 +247,7 @@ class Review:
             else:
                 out.append((at, CLOSED, s))
         changes, last = [], CLOSED
-        for t, size, s in [(0.0, CLOSED, SCENES[0])] + out:
+        for t, size, s in [(0.0, CLOSED, self.scenes[0])] + out:
             if size != last or not changes:
                 changes.append((t, size, last))
                 last = size
@@ -227,8 +261,8 @@ class Review:
         local = t - scene["at"]
         shown = self.content(scene, local)
         if shown and i > 0 and local < 0.2:
-            old = self.content(SCENES[i - 1], SCENES[i - 1]["len"])
-            if old and old[0][0] != shown[0][0] and SCENES[i - 1]["kind"] != "popup":
+            old = self.content(self.scenes[i - 1], self.scenes[i - 1]["len"])
+            if old and old[0][0] != shown[0][0] and self.scenes[i - 1]["kind"] != "popup":
                 shown = old + [(shown[0][0], ease(local / 0.2))]
         return size, before, changed, shown
 
@@ -264,10 +298,10 @@ class Review:
         return []
 
     def scene_at(self, t):
-        for i, s in enumerate(SCENES):
+        for i, s in enumerate(self.scenes):
             if t < s["at"] + s["len"]:
                 return s, i
-        return SCENES[-1], len(SCENES) - 1
+        return self.scenes[-1], len(self.scenes) - 1
 
     # --- drawing -----------------------------------------------------------------
 
@@ -350,7 +384,11 @@ class Review:
         layer = Image.new("RGBA", img.size)
         layer.paste(logo, ((img.width - logo.width) // 2, 120 * S), logo)
         layer.alpha_composite(self.words("GenDock", font(BOLD, 54)), (0, 214 * S))
-        if scene["kind"] == "intro":
+        if self.english:
+            lines = [("A Dynamic Island and a glass dock for Windows 11", font(FONT, 25), "white"), ("Free and open source. One small download.", font(FONT, 19), (220, 214, 235))]
+            if scene["kind"] == "outro":
+                lines = [("Free and open source", font(BOLD, 26), "white"), ("github.com/tientv2026/GenDock", font(BOLD, 22), TEAL)]
+        elif scene["kind"] == "intro":
             lines = [("Dynamic Island và thanh dock cho Windows 11", font(FONT, 25), "white"), ("Miễn phí · Mã nguồn mở · Nhẹ chưa tới 5 MB", font(FONT, 19), (220, 214, 235))]
         else:
             lines = [("Tải miễn phí", font(BOLD, 26), "white"), ("github.com/tientv2026/GenDock", font(BOLD, 22), TEAL)]
@@ -449,7 +487,31 @@ def subtitles(total):
     return "\n".join(lines), "\n".join(script)
 
 
+def readme():
+    """docs/pictures/film.webp and dist/film.mp4: the quick film in English."""
+    made = drawings("review_", "picture_", "film_dock", "film_calendar")
+    total = timeline(README)
+    film = Review(made, README, english=True)
+    size = f"{W * S}x{H * S}"
+    fps = 20
+    run = lambda *how: subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", size, "-r", str(fps), "-i", "-", *how], stdin=subprocess.PIPE)
+    os.makedirs(os.path.join(ROOT, "dist"), exist_ok=True)
+    mp4 = run("-vf", "scale=1920:-2", "-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p", "-movflags", "+faststart", os.path.join(ROOT, "dist", "film.mp4"))
+    webp = run("-vf", "scale=900:-1:flags=lanczos", "-c:v", "libwebp_anim", "-quality", "85", "-compression_level", "6", "-loop", "0", os.path.join(ROOT, "docs", "pictures", "film.webp"))
+    for i in range(round(total * fps)):
+        raw = film.frame(i / fps).tobytes()
+        for to in (mp4, webp):
+            to.stdin.write(raw)
+    for to in (mp4, webp):
+        to.stdin.close()
+        if to.wait() != 0:
+            raise SystemExit("ffmpeg failed")
+    print(f"README film: {total:.1f} s")
+
+
 def main():
+    if sys.argv[1:] == ["readme"]:
+        return readme()
     made = drawings("review_", "picture_", "film_dock", lang="vi", more=("--skip", "picture_settings_languages", "--skip", "picture_music_long"))
     total = timeline()
     film = Review(made)

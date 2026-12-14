@@ -77,7 +77,7 @@ impl Day {
         let t = SYSTEMTIME { wYear: self.year as u16, wMonth: self.month.into(), wDay: self.day.into(), ..Default::default() };
         let mut buf = [0u16; 96];
         let n = unsafe {
-            GetDateFormatEx(PCWSTR::null(), ENUM_DATE_FORMATS_FLAGS(0), Some(&t), &HSTRING::from(picture), Some(&mut buf), PCWSTR::null())
+            GetDateFormatEx(crate::taskbar::clock::locale(), ENUM_DATE_FORMATS_FLAGS(0), Some(&t), &HSTRING::from(picture), Some(&mut buf), PCWSTR::null())
         };
         String::from_utf16_lossy(&buf[..usize::try_from(n).unwrap_or(0).saturating_sub(1).min(buf.len())])
     }
@@ -130,7 +130,7 @@ pub fn distance(d: Day, today: Day) -> String {
 /// The user's first day of the week: 0 = Monday .. 6 = Sunday.
 pub fn week_start() -> u8 {
     let mut buf = [0u16; 4];
-    let n = unsafe { GetLocaleInfoEx(PCWSTR::null(), LOCALE_IFIRSTDAYOFWEEK, Some(&mut buf)) };
+    let n = unsafe { GetLocaleInfoEx(crate::taskbar::clock::locale(), LOCALE_IFIRSTDAYOFWEEK, Some(&mut buf)) };
     let digit = if n > 1 { char::from_u32(buf[0].into()).and_then(|c| c.to_digit(10)) } else { None };
     digit.filter(|d| *d < 7).unwrap_or(0) as u8
 }

@@ -80,6 +80,8 @@ def drawings(*tests, lang=None, more=()):
     with tempfile.TemporaryDirectory() as d:
         env = {**os.environ, "NP_SHOTS": d}
         env.pop("NP_LANG", None)
+        # Dates and times as in that language, whatever the PC's own format.
+        env["NP_LOCALE"] = {"vi": "vi-VN"}.get(lang, "en-US")
         if lang:
             env["NP_LANG"] = lang
             more = ("--test-threads=1", *more)
