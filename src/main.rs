@@ -14,6 +14,7 @@ mod notes;
 mod notifications;
 mod config;
 mod events;
+mod gendock;
 mod kept;
 mod layout;
 mod log;

@@ -11,6 +11,11 @@ GenDock is the owner's (tientv2026) rebrand of
 Rover1218's copyright line in `LICENSE`. The owner's apps are one family whose
 names start with "Gen"; the logo (`res/logo.svg`) is its mark.
 
+**Upstream merges:** PixelPerch's newest code is merged in from time to time.
+[GENDOCK.md](GENDOCK.md) lists every GenDock change, each guarded by a test in
+`src/gendock.rs`, and the steps of a merge. Follow it, and add a row and a
+test there with every GenDock change.
+
 ## Commands
 
 ```powershell
