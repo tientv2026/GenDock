@@ -92,7 +92,7 @@ Settings. Every tab can be switched on or off there.
 
 **Prices**: gold (SJC bars and 9999 rings, as PNJ sells them), Vietcombank's USD and EUR, and Petrolimex's fuel, each with its change since yesterday and a line for the last days. Asked only while the tab is open, at most every half hour.
 
-<img src="docs/pictures/prices.png" width="560" alt="The Prices tab: gold, exchange rates and fuel">
+<img src="docs/pictures/market.png" width="560" alt="The Prices tab: gold, exchange rates and fuel">
 
 **Popups**: volume, brightness, microphone, Caps Lock, Bluetooth devices,
 reminders and new notifications show in the island for a moment.
@@ -102,7 +102,7 @@ takes its colour from your desktop picture and changes with it.
 
 <img src="docs/pictures/settings.png" width="720" alt="GenDock's Settings, page Appearance">
 
-*The pictures are drawn by the app itself with made-up content, or taken from the review video, recorded on a PC filled with made-up data.*
+*The pictures are drawn by the app itself with made-up content.*
 
 ### Keys
 

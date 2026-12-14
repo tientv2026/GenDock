@@ -74,9 +74,16 @@ def put(img, drawn, shape, at):
     img.paste(drawn, (at[0] + (shape.width - drawn.width) // 2, at[1] + (shape.height - drawn.height) // 2), drawn)
 
 
-def drawings(*tests):
+def drawings(*tests, lang=None, more=()):
+    """What the tests named draw, by name. `lang` draws the words in another
+    language (one test at a time then: the language is the whole app's)."""
     with tempfile.TemporaryDirectory() as d:
-        subprocess.run(["cargo", "test", "--quiet", "--", *tests, "--include-ignored"], cwd=ROOT, env={**os.environ, "NP_SHOTS": d}, check=True)
+        env = {**os.environ, "NP_SHOTS": d}
+        env.pop("NP_LANG", None)
+        if lang:
+            env["NP_LANG"] = lang
+            more = ("--test-threads=1", *more)
+        subprocess.run(["cargo", "test", "--quiet", "--", *tests, "--include-ignored", *more], cwd=ROOT, env=env, check=True)
         found = {}
         for f in glob.glob(os.path.join(d, "*.raw")):
             name, w, h = re.fullmatch(r"(.+)-(\d+)x(\d+)\.raw", os.path.basename(f)).groups()
@@ -111,7 +118,7 @@ def store():
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    made = drawings("picture_", "each_page_offers")
+    made = drawings("picture_", "each_page_offers", "review_", more=("--test-threads=1",))
     save = lambda img, name: img.save(os.path.join(OUT, name + ".png"), optimize=True)
     dock = lambda img: bottom(img, made["dock"])
 
@@ -140,6 +147,26 @@ def main():
     strip = back.crop((230 * S, 490 * S, 870 * S, 560 * S))
     dock(strip)
     save(strip.resize((960, 105), Image.LANCZOS), "dock")
+
+    # GenDock's own features (src/review): their content is Vietnamese.
+    img = back.crop((230 * S, 60 * S, 870 * S, 360 * S))
+    island(img, made["review-calendar-tet"])
+    save(img.resize((960, 450), Image.LANCZOS), "lunar")
+
+    strip = back.crop((230 * S, 60 * S, 870 * S, 140 * S))
+    d = made["review-popup-zalo"]
+    put(strip, d, hanging(d.width, d.height, 28 * S, 12 * S), ((strip.width - d.width - 24 * S) // 2, 0))
+    save(strip.resize((960, 120), Image.LANCZOS), "chat")
+
+    strip = back.crop((230 * S, 480 * S, 870 * S, 560 * S))
+    bottom(strip, made["review-dock-set"])
+    save(strip.resize((960, 120), Image.LANCZOS), "sets")
+
+    d = made["settings-appearance"]
+    img = back.crop((0, 0, d.width + 80 * S, d.height + 80 * S))
+    d.putalpha(floating(d.width, d.height, 8 * S))
+    put(img, d, floating(d.width, d.height, 8 * S), (40 * S, 40 * S))
+    save(img.resize((img.width // S, img.height // S), Image.LANCZOS), "settings")
 
 
 if __name__ == "__main__":

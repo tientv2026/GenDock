@@ -25,6 +25,7 @@ powershell -ExecutionPolicy Bypass -File scripts\install.ps1    # build, then in
 node scripts\make-icon.mjs              # every icon from res\logo.svg (needs Playwright)
 python scripts\pictures.py              # draws docs\pictures again (needs Pillow)
 python scripts\film.py                  # the README's film, link.png and dist\film.mp4 (needs ffmpeg too)
+python scripts\review.py                # GenDock's review film in Vietnamese, its SRT and script, into dist\review
 powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -Version 1.2.3 -Notes "..." -Publish
 powershell -ExecutionPolicy Bypass -File scripts\store.ps1      # the Microsoft Store's package, into dist
 ```
@@ -370,6 +371,10 @@ of its own, and the existing files only call it.
   in `on_open`, at most every 30 minutes (a minute after a failure). Each
   day's SJC, USD and RON 95 go into `data\market.json` (8 days) for the
   change and the line. Tab `market`, `PANELS_VERSION` 3.
+- **Review film** (`src/review/`, `scripts/review.py`): `review_` tests draw
+  each tab with Vietnamese made-up content, hooked into the tab's module by
+  one `#[path]` line at its end; `NP_LANG=vi` draws the words in Vietnamese.
+  They also give the README's pictures of GenDock's features (`pictures.py`).
 - **Messages from chat apps** (`notifications/chat.rs`): pure `popup_lines`
   turns a chat app's notification into sender and first line (`[notifications]
   chat_text`), shown for `SHOWS_MS`. Hooks: `take_list` in

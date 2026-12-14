@@ -464,3 +464,8 @@ mod tests {
         shot::tab(PanelId::Shelf, |p, area, hits| s.draw(p, area, hits));
     }
 }
+
+// GenDock: the review film's pictures (src/review).
+#[cfg(test)]
+#[path = "../review/shelf.rs"]
+mod review;

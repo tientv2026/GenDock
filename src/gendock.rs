@@ -189,6 +189,18 @@ mod tests {
         assert_eq!((who.as_str(), what.as_str()), ("Lan", "Chiều nay họp nhé"));
     }
 
+    #[test]
+    fn the_review_films_pictures_are_hooked_into_their_tabs() {
+        assert!(read("src/main.rs").contains("mod review;"));
+        assert!(read("src/ui/painter.rs").contains("NP_LANG"));
+        for tab in ["calendar", "todo", "notes", "widgets", "tools", "clipboard", "search", "notifications", "music", "screentime", "shelf"] {
+            let hook = format!("#[path = \"../review/{tab}.rs\"]");
+            assert!(read(&format!("src/{tab}/panel.rs")).contains(&hook), "{tab}");
+        }
+        assert!(read("src/taskbar/bar.rs").contains("#[path = \"../review/dock.rs\"]"));
+        assert!(read("scripts/review.py").contains("review_"));
+    }
+
     // --- This list itself ------------------------------------------------------
 
     #[test]
