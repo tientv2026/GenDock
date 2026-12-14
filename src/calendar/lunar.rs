@@ -102,7 +102,7 @@ fn leap_offset(a11: i64) -> i64 {
 
 /// Days since 1970 of a Gregorian date. The same sum as `Day::number`, here
 /// so that this file stands alone.
-fn gregorian(year: i32, month: u8, day: u8) -> i64 {
+pub fn gregorian(year: i32, month: u8, day: u8) -> i64 {
     let y = i64::from(year) - i64::from(month <= 2);
     let era = y.div_euclid(400);
     let yoe = y.rem_euclid(400);

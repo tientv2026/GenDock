@@ -150,6 +150,45 @@ mod tests {
         assert!(t.groups()[0].windows.is_empty());
     }
 
+    // --- GenDock's own features -------------------------------------------------
+
+    #[test]
+    fn the_lunar_calendar_is_wired_in_and_knows_tet() {
+        use crate::calendar::lunar;
+        assert!(read("src/calendar/mod.rs").contains("pub mod lunar;"));
+        let panel = read("src/calendar/panel.rs");
+        assert!(panel.contains("lunar::") && panel.contains("fn remind_lunar"), "calendar/panel.rs: the lunar hooks");
+        assert!(read("src/app.rs").contains("calendar::lunar::set("), "app.rs: lunar settings");
+        // Tết 2027 is 6 February.
+        let l = lunar::of(lunar::gregorian(2027, 2, 6));
+        assert_eq!((l.day, l.month, l.leap), (1, 1, false));
+    }
+
+    #[test]
+    fn sets_of_apps_are_hooked_into_the_dock() {
+        assert!(read("src/taskbar/mod.rs").contains("sets::set_all("));
+        assert!(read("src/taskbar/pins.rs").contains("sets::"), "pins.rs: launch and keys_for");
+        assert!(read("src/taskbar/icons.rs").contains("sets::"), "icons.rs: the set's icon and tip");
+        assert!(read("src/taskbar/buttons.rs").contains("MenuCmd::SaveSet"), "buttons.rs: the dock menu's line");
+        assert!(crate::taskbar::sets::name_of("gendock-set:Work").is_some());
+    }
+
+    #[test]
+    fn the_prices_tab_is_a_tab() {
+        assert!(read("src/main.rs").lines().any(|l| l.trim() == "mod market;"));
+        assert!(crate::config::PANELS.contains(&"market"));
+        assert!(read("src/app.rs").contains("MarketPanel"), "app.rs: make_panel");
+        assert!(read("README.md").contains("PNJ, Vietcombank, Petrolimex"), "README: What goes online");
+    }
+
+    #[test]
+    fn chat_apps_show_who_wrote_and_what() {
+        assert!(read("src/notifications/panel.rs").contains("chat::popup_lines("));
+        assert!(read("src/popups/mod.rs").contains("chat::SHOWS_MS"));
+        let (who, what) = crate::notifications::chat::popup_lines("Zalo", "", "Lan", "Chiều nay họp nhé", true);
+        assert_eq!((who.as_str(), what.as_str()), ("Lan", "Chiều nay họp nhé"));
+    }
+
     // --- This list itself ------------------------------------------------------
 
     #[test]
