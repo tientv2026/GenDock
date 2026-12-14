@@ -489,7 +489,8 @@ def subtitles(total):
 
 def readme():
     """docs/pictures/film.webp and dist/film.mp4: the quick film in English."""
-    made = drawings("review_", "picture_", "film_dock", "film_calendar")
+    # One at a time: some tests switch the app's language while they run.
+    made = drawings("review_", "picture_", "film_dock", "film_calendar", more=("--test-threads=1",))
     total = timeline(README)
     film = Review(made, README, english=True)
     size = f"{W * S}x{H * S}"

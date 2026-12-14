@@ -146,9 +146,14 @@ def main():
     put(strip, d, shape, ((strip.width - shape.width) // 2, 0))
     save(strip.resize((960, 105), Image.LANCZOS), "closed")
 
-    strip = back.crop((230 * S, 490 * S, 870 * S, 560 * S))
-    dock(strip)
-    save(strip.resize((960, 105), Image.LANCZOS), "dock")
+    def dock_strip(d, top, name):
+        """At least as wide as the dock, with room at both ends."""
+        w = max(640 * S, d.width + 40 * S)
+        strip = back.crop(((back.width - w) // 2, top * S, (back.width + w) // 2, 560 * S))
+        bottom(strip, d)
+        save(strip.resize((strip.width * 3 // (2 * S), strip.height * 3 // (2 * S)), Image.LANCZOS), name)
+
+    dock_strip(made["dock"], 490, "dock")
 
     # GenDock's own features (src/review): their content is Vietnamese.
     img = back.crop((230 * S, 60 * S, 870 * S, 360 * S))
@@ -160,12 +165,10 @@ def main():
     put(strip, d, hanging(d.width, d.height, 28 * S, 12 * S), ((strip.width - d.width - 24 * S) // 2, 0))
     save(strip.resize((960, 120), Image.LANCZOS), "chat")
 
-    strip = back.crop((230 * S, 480 * S, 870 * S, 560 * S))
-    bottom(strip, made["review-dock-set"])
-    save(strip.resize((960, 120), Image.LANCZOS), "sets")
+    dock_strip(made["review-dock-set"], 480, "sets")
 
     d = made["settings-appearance"]
-    img = back.crop((0, 0, d.width + 80 * S, d.height + 80 * S))
+    img = wallpaper(d.width + 80 * S, d.height + 80 * S)  # the window is taller than `back`
     d.putalpha(floating(d.width, d.height, 8 * S))
     put(img, d, floating(d.width, d.height, 8 * S), (40 * S, 40 * S))
     save(img.resize((img.width // S, img.height // S), Image.LANCZOS), "settings")
