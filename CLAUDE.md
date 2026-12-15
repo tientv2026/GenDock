@@ -1,7 +1,7 @@
 # GenDock: notes for coding agents and contributors
 
 A Dynamic-Island-style notch and a taskbar replacement ("the dock") for
-Windows 11. One Rust program of about 2 MB, no framework, no web view. The
+Windows 11. One Rust program of about 5 MB, no framework, no web view. The
 [README](README.md) says what it does for people; this file says how it works
 and what to watch out for. Keep it true: when you change something described
 here, change it here too.
@@ -138,6 +138,10 @@ Every file starts with a `//!` comment saying what it is for. Read that first.
 - **Pins** are imported from Windows once, then kept in the config.
 - `[taskbar] preview = true` draws the dock over Windows' taskbar without
   hiding it. Use that to look at changes.
+- **Icons on hover**: some apps ship another drawing for large sizes
+  (DBeaver). The zoom takes the largest size with the dock icon's outline,
+  else that icon made larger (`icons::zoom_pixels`); `audit_icon_sizes_match`
+  checks every pin and window.
 
 The island and dock must survive "minimise all" and "show desktop": while that
 happens, the desktop briefly looks like a fullscreen window, so both look again
@@ -271,6 +275,23 @@ it.
   (`support.rs`).
 - Don't take code or layouts from other notch apps; several have licences that
   forbid it.
+- **Also declined:** progress bars on dock icons (#13), an app drawer, our own
+  Start or Search, one switch to hide all Windows banners (#24), and anything
+  built on undocumented Windows parts that break with updates.
+- **New popups start off** (Wi-Fi, a Bluetooth device going away): sleep and
+  wake would otherwise show them every time.
+- **Contributors' PRs are run locally and tried by the owner before merging.**
+  A Calculator tab (#77) and Tidy desktop (#52) stay open until users ask:
+  the tab row is full enough, and Windows and Search already cover sums.
+- **Declined in December 2026:** hover previews on the real desktop (Aero Peek,
+  #75), more dock shortcuts and a default tab (#105: they make it messy), a
+  Fences-style organiser (#106), Windows 10 (#111), and starting before
+  Windows' own startup list (#109: it needs administrator rights). Files in
+  `package\` that sign or pack never come from a pull request.
+- **Welcome as pull requests:** jump lists (discussion #101: the documented
+  `IApplicationDocumentLists` where it goes, the files read only on a
+  right-click, and no section at all when one can't be read) and previews
+  through Windows' own preview handlers, out of process (#117).
 
 ## Style
 
@@ -387,11 +408,12 @@ is never logged or shown. Settings' page is `settings/calendars.rs`.
 ## Where it stands
 
 Renamed from PixelPerch at 1.2.7. GenDock has its own update key (signed
-words "GenDock update") and identity package 1.0.3.0. Before its first
-release, on Windows:
+words "GenDock update") and identity package 1.0.3.0. Released as GenDock
+1.2.9 (2026-12-14); upstream 1.2.10 merged on 2026-12-15. Issue numbers in
+this file (#57, #108...) are PixelPerch's, on Rover1218's repository.
 
-- `python scripts\pictures.py` and `film.py`: the README's pictures still show
-  the old name and logo.
+Still to do on Windows: `python scripts\pictures.py` and `film.py`, as the
+README's pictures still show the old name and logo.
 
 Fix what is reported, and build something new only when asked.
 
