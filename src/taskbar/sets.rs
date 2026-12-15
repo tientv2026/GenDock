@@ -3,9 +3,8 @@
 //!
 //! A set is kept in `[taskbar] sets` and sits among the pins as
 //! `gendock-set:<name>`. Its button has no windows of its own. A click opens
-//! it like a folder: a glass list of its apps, the running ones in bold, where
-//! one click brings an app forward or opens it, and a last line opens them
-//! all, one after another. Nothing here moves or arranges the apps' windows
+//! all its apps, one after another. A right click lists them, the running
+//! ones in bold, where one click brings an app forward or opens it. Nothing here moves or arranges the apps' windows
 //! (see CLAUDE.md, "Decisions already made").
 
 use std::sync::Mutex;

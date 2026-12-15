@@ -452,11 +452,6 @@ impl Host {
     /// windows flyout).
     pub(super) fn click_task(&mut self, i: usize, g: usize, anchor: Option<RectI>) {
         let Some(group) = self.bar_groups(i).get(g).cloned() else { return };
-        // A set opens like a folder.
-        if let Some(name) = self.pin_entry(&group).as_deref().and_then(sets::name_of) {
-            self.set_menu(i, name.to_string(), anchor);
-            return;
-        }
         match click_action(&group, self.tasks.active()) {
             TaskClick::Launch => self.launch_group(&group),
             TaskClick::Activate(h) => winwatch::activate(h),
@@ -487,6 +482,12 @@ impl Host {
     /// Right click on app `g`: pin or unpin, and close its windows.
     pub(super) fn task_menu(&mut self, i: usize, g: usize) {
         let Some(group) = self.bar_groups(i).get(g).cloned() else { return };
+        // A set's right click lists its apps (a left click opens them all).
+        if let Some(name) = self.pin_entry(&group).as_deref().and_then(sets::name_of) {
+            let anchor = self.bars[i].part_on_screen(BarHit::Task(g));
+            self.set_menu(i, name.to_string(), group.key.clone(), anchor);
+            return;
+        }
         let key = group.key.clone();
         let items = task_lines(group.pin.is_some(), group.windows.len(), windows_offers_end_task())
             .into_iter()
@@ -533,8 +534,9 @@ impl Host {
     }
 
     /// A set's apps, the running ones in bold: picking one acts like a
-    /// click on its button (or opens it), the last line opens them all.
-    fn set_menu(&mut self, i: usize, name: String, anchor: Option<RectI>) {
+    /// click on its button (or opens it). Above them "Open all", below
+    /// "Unpin", which deletes the set.
+    fn set_menu(&mut self, i: usize, name: String, key: String, anchor: Option<RectI>) {
         let Some(set) = sets::find(&name) else { return };
         let groups = self.bar_groups(i);
         let on_dock: Vec<(String, String, bool)> = groups.iter().filter_map(|g| Some((g.key.clone(), self.launch_entry(g)?, !g.windows.is_empty()))).collect();
@@ -554,7 +556,8 @@ impl Host {
                 MenuItem { label, glyph: None, icon, bold: l.running, cmd }
             })
             .collect();
-        items.push(MenuItem { label: tr("Open all").into(), glyph: Some(GLYPH_SET), icon: None, bold: false, cmd: MenuCmd::Launch(sets::entry(&name)) });
+        items.insert(0, MenuItem { label: tr("Open all").into(), glyph: Some(GLYPH_SET), icon: None, bold: false, cmd: MenuCmd::Launch(sets::entry(&name)) });
+        items.push(MenuItem { label: tr(TaskLine::Unpin.label()).into(), glyph: Some(TaskLine::Unpin.glyph()), icon: None, bold: false, cmd: MenuCmd::TogglePin(key) });
         self.toggle_menu(i, MenuOf::Set(name), items, anchor);
     }
 
