@@ -713,8 +713,6 @@ Lunar calendar	旧暦
 Lunar dates and Vietnam's holidays. Type a yearly day like: Giỗ ông nội 16/11 âm	旧暦の日付とベトナムの祝日。毎年の日は次のように入力: Giỗ ông nội 16/11 âm
 A note before the new and full moon	新月と満月の前にお知らせ
 The day before the 1st and 15th of each lunar month	旧暦の毎月1日と15日の前日
-Save open apps as a set	開いているアプリをセットとして保存
-Set {}	セット {}
 Prices	相場
 Gold	金
 Exchange rates	為替レート

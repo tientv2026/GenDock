@@ -229,21 +229,6 @@ is on; with the dock off the icon stays, since it is then the way to Settings
 and Quit. If GenDock
 ever stops unexpectedly, Windows' taskbar comes back by itself.
 
-### Sets of apps
-
-Open the apps you work with together, such as Facebook, TikTok Studio, Zalo and
-your order sheet, then right-click the dock and pick **Save open apps as a
-set**. A button showing their icons joins the dock; one click opens them all
-again, one after another. Its tip lists the apps. GenDock only opens them; it
-doesn't move or arrange their windows. Unpin the button to delete the set. To
-rename a set or change its apps, edit `[taskbar] sets` in `config.toml`:
-
-```toml
-sets = [{ name = "Bán hàng", apps = ["shell:AppsFolder\\...!App", "C:\\Users\\me\\Sổ đơn.xlsx"] }]
-```
-
-and change its pin in `pinned` (`gendock-set:<name>`) to the same name.
-
 ## File preview
 
 Select a file in Explorer or on the desktop and press **Space**. The arrow keys

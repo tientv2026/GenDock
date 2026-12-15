@@ -713,8 +713,6 @@ Lunar calendar	Ay takvimi
 Lunar dates and Vietnam's holidays. Type a yearly day like: Giỗ ông nội 16/11 âm	Ay takvimi tarihleri ve Vietnam bayramları. Yıllık bir gün için yazın: Giỗ ông nội 16/11 âm
 A note before the new and full moon	Yeni ay ve dolunaydan önce not
 The day before the 1st and 15th of each lunar month	Her ay ayının 1'inden ve 15'inden bir gün önce
-Save open apps as a set	Açık uygulamaları set olarak kaydet
-Set {}	Set {}
 Prices	Fiyatlar
 Gold	Altın
 Exchange rates	Döviz kurları

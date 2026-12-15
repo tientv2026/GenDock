@@ -15,7 +15,6 @@ use super::bar::{BarHit, ICON, TaskCell};
 use super::flyout::{self, Flyout, FlyoutKind, MenuOf, RowHit};
 use super::geometry;
 use super::pins::{self, PinTarget};
-use super::sets;
 use super::tasks::{self, Group, TaskClick, TaskWindow, click_action};
 use super::tray::host::Icon;
 use super::{Host, LANG_MS, TIMER_FADE, TIMER_LANG, WM_MOUSELEAVE, badges, icons, lang, point, winwatch};
@@ -52,8 +51,6 @@ const GLYPH_TASKBAR: char = '\u{E75B}';
 const GLYPH_PAUSE: char = '\u{E769}';
 const GLYPH_PLAY: char = '\u{E768}';
 const GLYPH_REFRESH: char = '\u{E72C}';
-/// Segoe Fluent Icons' "apps" grid, for sets.
-const GLYPH_SET: char = '\u{ECA5}';
 
 /// A line of an app's right-click menu.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -260,8 +257,6 @@ pub(super) enum MenuCmd {
     Start(String),
     /// Type with this keyboard layout.
     Language(isize),
-    /// Keep the apps that are open as a new set on the dock.
-    SaveSet,
 }
 
 pub(super) struct MenuItem {
@@ -543,14 +538,10 @@ impl Host {
     pub(super) fn dock_menu(&mut self, i: usize, x: i32, y: i32) {
         let hides = self.cfg.hiding() != BarHide::Off;
         let update = matches!(crate::update::status(), crate::update::Status::Ready(_));
-        let mut items: Vec<MenuItem> = dock_lines(super::paused(), hides, super::enabled(), update)
+        let items = dock_lines(super::paused(), hides, super::enabled(), update)
             .into_iter()
             .map(|l| MenuItem { label: tr(l.label()).into(), glyph: l.glyph(), icon: None, bold: l == DockLine::Update, cmd: l.cmd() })
             .collect();
-        if self.apps_for_set(i).len() >= 2 {
-            let at = usize::from(update);
-            items.insert(at, MenuItem { label: tr("Save open apps as a set").into(), glyph: Some(GLYPH_SET), icon: None, bold: false, cmd: MenuCmd::SaveSet });
-        }
         let b = &self.bars[i];
         let anchor = geometry::pointer_anchor(b.rect, b.rect.left + x, b.rect.top + y, b.side.is_vertical());
         self.toggle_menu(i, MenuOf::Dock, items, Some(anchor));
@@ -643,7 +634,6 @@ impl Host {
                 }
             }
             MenuCmd::Run(c) => self.tx.send(AppEvent::Run(c)),
-            MenuCmd::SaveSet => self.save_set(i),
             MenuCmd::Start(exe) => crate::controls::system::open(&exe),
             MenuCmd::SetAutohide(on) => self.save("autohide", if on { "true" } else { "false" }),
             MenuCmd::Language(hkl) => {
@@ -654,33 +644,6 @@ impl Host {
                 }
             }
         }
-    }
-
-    /// What a new set would hold: the apps open on dock `i`.
-    fn apps_for_set(&self, i: usize) -> Vec<String> {
-        let running: Vec<String> = self.bar_groups(i).iter().filter(|g| !g.windows.is_empty()).filter_map(|g| self.launch_entry(g)).collect();
-        let own = std::env::current_exe().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
-        sets::apps_to_save(&running, &own)
-    }
-
-    /// Keeps the open apps as a set, pinned at the end of the dock. Its name
-    /// can be changed in config.toml.
-    fn save_set(&mut self, i: usize) {
-        let apps = self.apps_for_set(i);
-        if apps.len() < 2 {
-            return;
-        }
-        let mut all = self.cfg.sets.clone();
-        let name = sets::new_name(&all, |n| trf("Set {}", &[&n]));
-        all.push(sets::AppSet { name: name.clone(), apps });
-        if let Err(e) = save_key("taskbar", "sets", &sets::to_toml(&all)) {
-            log::debug(&format!("taskbar: {e}"));
-            return;
-        }
-        sets::set_all(&all);
-        self.cfg.sets = all;
-        let list = self.cfg.pinned.clone().unwrap_or_default();
-        self.set_pinned(pins::pinned_with(&list, &sets::entry(&name)));
     }
 
     /// Ends the app's programs; Explorer's windows are only closed.
@@ -720,14 +683,6 @@ impl Host {
             },
         };
         self.set_pinned(new);
-        // A set taken off the dock is gone.
-        if let Some(name) = unpinned.as_deref().and_then(sets::name_of) {
-            let left: Vec<sets::AppSet> = self.cfg.sets.iter().filter(|s| s.name != name).cloned().collect();
-            if let Err(e) = save_key("taskbar", "sets", &sets::to_toml(&left)) {
-                log::debug(&format!("taskbar: {e}"));
-            }
-            return;
-        }
         // Off Windows' own taskbar too, or Start still offers to unpin it (#38).
         if let Some(entry) = unpinned {
             let done = pins::unpin_from_windows(&entry);

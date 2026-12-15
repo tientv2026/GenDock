@@ -593,8 +593,6 @@ pub struct TaskbarCfg {
     pub windows_pins: Option<Vec<String>>,
     /// The tray icons on the dock in the order they were dragged into (#34).
     pub tray_order: Vec<String>,
-    /// Sets of apps opened by one button (`taskbar/sets.rs`).
-    pub sets: Vec<crate::taskbar::sets::AppSet>,
 }
 
 impl Default for TaskbarCfg {
@@ -633,7 +631,6 @@ impl Default for TaskbarCfg {
             pinned: None,
             windows_pins: None,
             tray_order: Vec::new(),
-            sets: Vec::new(),
         }
     }
 }

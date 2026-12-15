@@ -713,8 +713,6 @@ Lunar calendar	चंद्र कैलेंडर
 Lunar dates and Vietnam's holidays. Type a yearly day like: Giỗ ông nội 16/11 âm	चंद्र तिथियाँ और वियतनाम के त्योहार। सालाना दिन ऐसे लिखें: Giỗ ông nội 16/11 âm
 A note before the new and full moon	अमावस्या और पूर्णिमा से पहले सूचना
 The day before the 1st and 15th of each lunar month	हर चंद्र माह की पहली और 15वीं तिथि से एक दिन पहले
-Save open apps as a set	खुले ऐप्स को एक सेट के रूप में सहेजें
-Set {}	सेट {}
 Prices	भाव
 Gold	सोना
 Exchange rates	विनिमय दर

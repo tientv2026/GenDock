@@ -713,8 +713,6 @@ Lunar calendar	Лунный календарь
 Lunar dates and Vietnam's holidays. Type a yearly day like: Giỗ ông nội 16/11 âm	Лунные даты и праздники Вьетнама. Ежегодный день вводится так: Giỗ ông nội 16/11 âm
 A note before the new and full moon	Напоминание перед новолунием и полнолунием
 The day before the 1st and 15th of each lunar month	За день до 1-го и 15-го числа каждого лунного месяца
-Save open apps as a set	Сохранить открытые приложения как набор
-Set {}	Набор {}
 Prices	Цены
 Gold	Золото
 Exchange rates	Курсы валют

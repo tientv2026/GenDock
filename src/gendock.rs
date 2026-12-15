@@ -165,15 +165,6 @@ mod tests {
     }
 
     #[test]
-    fn sets_of_apps_are_hooked_into_the_dock() {
-        assert!(read("src/taskbar/mod.rs").contains("sets::set_all("));
-        assert!(read("src/taskbar/pins.rs").contains("sets::"), "pins.rs: launch and keys_for");
-        assert!(read("src/taskbar/icons.rs").contains("sets::"), "icons.rs: the set's icon and tip");
-        assert!(read("src/taskbar/buttons.rs").contains("MenuCmd::SaveSet"), "buttons.rs: the dock menu's line");
-        assert!(crate::taskbar::sets::name_of("gendock-set:Work").is_some());
-    }
-
-    #[test]
     fn the_prices_tab_is_a_tab() {
         assert!(read("src/main.rs").lines().any(|l| l.trim() == "mod market;"));
         assert!(crate::config::PANELS.contains(&"market"));
