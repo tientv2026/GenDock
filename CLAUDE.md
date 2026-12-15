@@ -378,12 +378,6 @@ of its own, and the existing files only call it.
   Tết become ordinary reminders at 8:00 the day before (`remind_lunar` in
   `calendar/panel.rs`); `data\lunar-told.json` keeps which were added, so a
   removed one stays removed.
-- **Sets of apps** (`taskbar/sets.rs`): `[taskbar] sets`, pinned as
-  `gendock-set:<name>`. Hooks only: `pins::launch` and `pins::keys_for` (no
-  windows), `icons::shell_icon` (the four icons composed) and
-  `icons::shell_name` (the tip), and in `buttons.rs` the dock menu's line,
-  `save_set`, and removing a set when it is unpinned. Opening runs on its own
-  thread, one app every 350 ms; windows are never moved.
 - **Prices tab** (`market/`): PNJ's `get-gold-price` (SJC's own site
   is behind Cloudflare), Vietcombank's
   `api/exchangerates?date=` and Petrolimex's `cms.item/search` (zone 1), read

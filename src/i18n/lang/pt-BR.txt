@@ -718,8 +718,6 @@ Lunar calendar	Calendário lunar
 Lunar dates and Vietnam's holidays. Type a yearly day like: Giỗ ông nội 16/11 âm	Datas lunares e feriados do Vietnã. Para um dia anual, digite: Giỗ ông nội 16/11 âm
 A note before the new and full moon	Aviso antes da lua nova e da lua cheia
 The day before the 1st and 15th of each lunar month	No dia anterior ao 1º e ao 15º de cada mês lunar
-Save open apps as a set	Salvar os apps abertos como um conjunto
-Set {}	Conjunto {}
 Prices	Preços
 Gold	Ouro
 Exchange rates	Câmbio

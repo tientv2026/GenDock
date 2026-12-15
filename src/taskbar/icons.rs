@@ -178,11 +178,6 @@ fn retry_due(tries: u32, since: Duration) -> bool {
 /// The icon of a pin entry, program or `shell:AppsFolder\<id>`, at least
 /// `px` square.
 pub fn shell_icon(dev: &RenderDevice, source: &str, px: i32) -> Result<ID2D1Bitmap1> {
-    if let Some(set) = super::sets::of_entry(source) {
-        let side = px.max(1) as u32;
-        let icons: Vec<_> = set.apps.iter().take(4).filter_map(|a| icon_pixels(a, px).ok()).collect();
-        return upload_pbgra(dev, side, side, &super::sets::compose(side, &icons));
-    }
     let (w, h, buf) = icon_pixels(source, px)?;
     upload_pbgra(dev, w, h, &buf)
 }
@@ -526,9 +521,6 @@ pub fn opens(entry: &str) -> bool {
 
 /// An app's name as Start shows it.
 pub fn shell_name(source: &str) -> Option<String> {
-    if let Some(set) = super::sets::of_entry(source) {
-        return Some(super::sets::tip(&set, |a| shell_name(a).unwrap_or_else(|| super::sets::plain_name(a))));
-    }
     unsafe {
         let item: IShellItem = SHCreateItemFromParsingName(&HSTRING::from(source), None).ok()?;
         let p = item.GetDisplayName(SIGDN_NORMALDISPLAY).ok()?;

@@ -291,10 +291,6 @@ fn link_keys(path: &str) -> PinKeys {
 
 /// What identifies a pin's windows.
 pub fn keys_for(entry: &str) -> PinKeys {
-    // A set has no windows of its own.
-    if super::sets::name_of(entry).is_some() {
-        return PinKeys::default();
-    }
     match pin_target(entry) {
         PinTarget::App(id) if id.starts_with('{') => PinKeys { aumid: None, exe: Some(expand_known_folder(&id, known_folder)) },
         PinTarget::App(id) => PinKeys { aumid: Some(id), exe: None },
@@ -390,9 +386,6 @@ fn current_path(p: &str) -> String {
 
 /// Opens a pin (or a new window of an app). False when it couldn't.
 pub fn launch(entry: &str) -> bool {
-    if let Some(name) = super::sets::name_of(entry) {
-        return super::sets::open(name);
-    }
     let ok = match pin_target(entry) {
         PinTarget::App(id) => launch_app(&id),
         PinTarget::Path(p) => !p.chars().any(char::is_control) && invoke_item(&current_path(&p)),
