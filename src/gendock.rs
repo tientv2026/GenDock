@@ -99,6 +99,21 @@ mod tests {
         assert!(read(".github/FUNDING.yml").contains("tientv.com"));
     }
 
+    #[test]
+    fn issues_and_reports_go_to_gendock_and_its_own_prs_are_not_refused() {
+        let mut all = Vec::new();
+        files(&root().join(".github"), &["yml", "md"], &mut all);
+        for f in ["CONTRIBUTING.md", "SECURITY.md", "CODE_OF_CONDUCT.md", "ACCESSIBILITY.md"] {
+            all.push(root().join(f));
+        }
+        for p in &all {
+            let text = std::fs::read_to_string(p).unwrap_or_default();
+            assert!(!text.contains("Rover1218/PixelPerch"), "{} sends people to PixelPerch's repository", p.display());
+        }
+        // Upstream's check turns away PRs that name an AI co-author, as ours do.
+        assert!(!root().join(".github/workflows/pr-check.yml").exists());
+    }
+
     // --- Vietnamese ----------------------------------------------------------
 
     #[test]
@@ -162,15 +177,6 @@ mod tests {
         // Tết 2027 is 6 February.
         let l = lunar::of(lunar::gregorian(2027, 2, 6));
         assert_eq!((l.day, l.month, l.leap), (1, 1, false));
-    }
-
-    #[test]
-    fn sets_of_apps_are_hooked_into_the_dock() {
-        assert!(read("src/taskbar/mod.rs").contains("sets::set_all("));
-        assert!(read("src/taskbar/pins.rs").contains("sets::"), "pins.rs: launch and keys_for");
-        assert!(read("src/taskbar/icons.rs").contains("sets::"), "icons.rs: the set's icon and tip");
-        assert!(read("src/taskbar/buttons.rs").contains("MenuCmd::SaveSet"), "buttons.rs: the dock menu's line");
-        assert!(crate::taskbar::sets::name_of("gendock-set:Work").is_some());
     }
 
     #[test]

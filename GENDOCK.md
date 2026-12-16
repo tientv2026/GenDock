@@ -14,10 +14,10 @@ merge takes something back.
 | LICENSE keeps Rover1218's line and adds tientv2026's; README credits PixelPerch | `LICENSE`, `README.md` | `the_licence_keeps_both_copyrights_and_the_readme_credits_pixelperch` |
 | Updates from tientv2026/GenDock releases, signed words `GenDock update`, own public key | `update/`, `scripts/sign-update.ps1`, `res/update-key.txt` | `updates_come_from_gendocks_releases_signed_with_its_key` |
 | Support button "Support GenDock" opens https://tientv.com/#ung-ho | `update/mod.rs` (`SPONSOR`), `settings/window.rs`, `.github/FUNDING.yml` | `support_goes_to_tientv` |
+| Issue templates, CONTRIBUTING, SECURITY and the rest point to tientv2026/GenDock; upstream's PR check (no AI co-authors) is left out | `.github/`, `*.md` in the root | `issues_and_reports_go_to_gendock_and_its_own_prs_are_not_refused` |
 | Vietnamese corrections ("Trang dự án", "Ủng hộ GenDock") | `i18n/lang/vi.txt` | `vietnamese_keeps_our_corrections` |
 | Dock: Store web apps in Edge (Facebook, TikTok) and each Chrome profile get their own button; Chrome's main window stays on its pin | `taskbar/tasks.rs` (`matches_pin`, `pin_for`, `install_suffix`) | `store_web_apps_in_edge_get_their_own_button`, `each_chrome_profile_gets_its_own_button_and_the_main_window_its_pin`, `a_store_web_app_joins_its_own_pin` |
 | Lunar calendar: lunar dates, Vietnam's holidays, yearly lunar days as reminders | `calendar/lunar.rs`, hooks in `calendar/panel.rs`, `app.rs` | `the_lunar_calendar_is_wired_in_and_knows_tet` |
-| Sets of apps on the dock, opened with one click | `taskbar/sets.rs`, hooks in `pins.rs`, `icons.rs`, `buttons.rs`, `taskbar/mod.rs` | `sets_of_apps_are_hooked_into_the_dock` |
 | Prices tab: gold (PNJ), Vietcombank rates, Petrolimex fuel | `market/`, tab `market` | `the_prices_tab_is_a_tab` |
 | Chat apps' notifications show sender and message | `notifications/chat.rs`, hooks in `notifications/panel.rs`, `popups/mod.rs` | `chat_apps_show_who_wrote_and_what` |
 
@@ -31,7 +31,8 @@ Adding a GenDock feature or fix: add its row here and its test in
 2. In conflicts, take upstream's change and put GenDock's back on top of it
    (rename, links, key, support page, the dock rules above). Never take
    upstream's `res/update-key.txt`, `package/gendock.*`, `package/content`,
-   icons or LICENSE.
+   icons, LICENSE or `.github/workflows/pr-check.yml`. Upstream keeps some
+   files with CRLF endings; keep theirs, or every line conflicts next time.
 3. Rename what upstream newly wrote: `git grep -n -i pixelperch -- src` must
    find nothing. Then `$env:NP_WRITE_KEYS=1; cargo test keys_txt` and add the
    renamed keys to every language file.
