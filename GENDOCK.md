@@ -12,7 +12,7 @@ merge takes something back.
 | Own package identity `GenDock.Personal`, `CN=GenDock Dev`, 1.0.3.0 | `package/`, `setup/identity.rs`, `res/app.manifest` | `the_program_is_gendock_with_its_own_identity` |
 | Logo: the Gen family mark | `res/logo.svg`, `res/gendock.ico`, package Assets | `the_logo_is_the_gen_family_mark` |
 | LICENSE keeps Rover1218's line and adds tientv2026's; README credits PixelPerch | `LICENSE`, `README.md` | `the_licence_keeps_both_copyrights_and_the_readme_credits_pixelperch` |
-| Updates from tientv2026/GenDock releases, signed words `GenDock update`, own public key | `update/`, `scripts/sign-update.ps1`, `res/update-key.txt` | `updates_come_from_gendocks_releases_signed_with_its_key` |
+| Updates from tientv2026/GenDock releases, signed words `GenDock update`, own public key; `release.ps1` publishes to tientv2026/GenDock even with an `upstream` remote | `update/`, `scripts/sign-update.ps1`, `scripts/release.ps1`, `res/update-key.txt` | `updates_come_from_gendocks_releases_signed_with_its_key` |
 | Support button "Support GenDock" opens https://tientv.com/#ung-ho | `update/mod.rs` (`SPONSOR`), `settings/window.rs`, `.github/FUNDING.yml` | `support_goes_to_tientv` |
 | Issue templates, CONTRIBUTING, SECURITY and the rest point to tientv2026/GenDock; upstream's PR check (no AI co-authors) is left out | `.github/`, `*.md` in the root | `issues_and_reports_go_to_gendock_and_its_own_prs_are_not_refused` |
 | Vietnamese corrections ("Trang dự án", "Ủng hộ GenDock") | `i18n/lang/vi.txt` | `vietnamese_keeps_our_corrections` |

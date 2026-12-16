@@ -69,5 +69,5 @@ try {
     # Both files at once: "latest" must never have one without the other.
     $text = Join-Path $dist 'notes.md'
     [IO.File]::WriteAllText($text, $(if ($Notes) { $Notes } else { "GenDock $Version" }))
-    Step 'Release' { & $Gh release create "v$Version" $setup $zip $offer --title "GenDock $Version" --notes-file $text --latest }
+    Step 'Release' { & $Gh release create "v$Version" -R tientv2026/GenDock $setup $zip $offer --title "GenDock $Version" --notes-file $text --latest }
 } finally { Pop-Location }
