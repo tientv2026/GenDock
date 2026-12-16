@@ -205,7 +205,7 @@ is installed only on a click.
    both files. Without `-Publish` it only fills `dist\`.
 4. If it stops after the tag was pushed, create the release by hand with the
    files in `dist\`:
-   `gh release create vX.Y.Z dist\GenDock-Setup.exe dist\update.json --latest`.
+   `gh release create vX.Y.Z -R tientv2026/GenDock dist\GenDock-Setup.exe dist\update.json --latest`.
 5. A release must always have both files, under exactly these names.
 
 ## The Microsoft Store's copy
@@ -403,7 +403,7 @@ is never logged or shown. Settings' page is `settings/calendars.rs`.
 
 Renamed from PixelPerch at 1.2.7. GenDock has its own update key (signed
 words "GenDock update") and identity package 1.0.3.0. Released as GenDock
-1.2.9 (2026-12-14); upstream 1.2.10 merged on 2026-12-15. Issue numbers in
+1.2.9 (2026-12-14) and 1.2.10 (2026-12-16, with upstream 1.2.10). Issue numbers in
 this file (#57, #108...) are PixelPerch's, on Rover1218's repository.
 
 Still to do on Windows: `python scripts\pictures.py` and `film.py`, as the
