@@ -87,6 +87,8 @@ mod tests {
         assert!(read("scripts/sign-update.ps1").contains("\"GenDock update`n"));
         // Our public key; upstream's is e3a9d873...
         assert!(read("res/update-key.txt").trim().starts_with("1b41f69020637fc4"), "res/update-key.txt is not GenDock's key");
+        // With an `upstream` remote, gh picks PixelPerch's repository unless told.
+        assert!(read("scripts/release.ps1").contains("release create \"v$Version\" -R tientv2026/GenDock"), "release.ps1 names no repository");
     }
 
     // --- Support -------------------------------------------------------------
@@ -97,6 +99,21 @@ mod tests {
         assert!(!read("src/update/mod.rs").contains("github.com/sponsors/Rover1218"));
         assert!(read("src/settings/window.rs").contains("tr(\"Support GenDock\")"));
         assert!(read(".github/FUNDING.yml").contains("tientv.com"));
+    }
+
+    #[test]
+    fn settings_offer_no_youtube_channel_of_upstreams_author() {
+        assert!(!read("src/update/mod.rs").contains("youtube.com"), "update/mod.rs links a YouTube channel");
+        assert!(!read("src/settings/window.rs").contains("Hit::Channel"), "Settings has a YouTube button");
+    }
+
+    #[test]
+    fn notifications_set_up_only_with_gendocks_own_packages() {
+        // Upstream's Windows 10 and ARM packages are signed for PixelPerch.
+        let identity = read("src/setup/identity.rs");
+        let packages: Vec<&str> = identity.match_indices("include_bytes!(\"../../package/").map(|(i, _)| &identity[i..i + 50]).collect();
+        assert!(!packages.is_empty());
+        assert!(packages.iter().all(|p| p.contains("package/gendock")), "{packages:?}");
     }
 
     #[test]

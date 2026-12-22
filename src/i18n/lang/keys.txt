@@ -22,7 +22,9 @@ All apps
 All day
 Allow it in Windows Settings › Privacy & security › Notifications
 Alt+Space
+Alt+`
 Always
+Always show clock in fullscreen
 Animation speed
 Anime
 App
@@ -38,6 +40,7 @@ Auto
 Auto-hide
 Automatic
 Background
+Backup
 Battery opens
 Behaviour
 Black
@@ -59,6 +62,7 @@ Can't be read
 Cancel
 Caps Lock
 Cast
+Centred
 Change
 Changing…
 Check for updates
@@ -71,6 +75,7 @@ Clear all?
 Clear sky
 Clear unpinned?
 Clear?
+Click
 Click one to show or hide it in the AI tab
 Click to add
 Clicking an item also pastes it where you were typing
@@ -80,6 +85,7 @@ Clipboard history, screenshots and wallpapers
 Clipboard settings
 Clock
 Clock on the dock
+Clock size
 Clock while music plays
 Close
 Close after leaving
@@ -113,6 +119,7 @@ Couldn't save the picture: {}
 Counts an app's new notifications on its icon
 Ctrl+Print Screen
 Ctrl+Shift+S
+Ctrl+Shift+Space
 Ctrl+Space
 DISK
 Daily
@@ -120,12 +127,16 @@ Data & about
 Data folder
 Data usage
 Date and time
+Date on the island's clock
+Day and month
 Default apps
 Delete it?
 Delete settings and history too
 Desktop PCs only
+Device Manager
 Disconnect
 Disconnected
+Disk Management
 Display
 Down and up beside the icon, every second
 Drag all
@@ -142,10 +153,12 @@ End
 End task
 Energy saver
 Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes
+Environment variables
 Events from the calendars you use
 Every screen
 Every year on {} of the lunar calendar
 Exchange rates
+Export
 Extend
 Fetched from LRCLIB using only the song title and artist
 File shelf
@@ -168,7 +181,9 @@ Force end
 Forest
 Found 1 event in {} ✓
 Found {} events in {} ✓
+Frequent
 From the section you switch "Daily" on for in the Wallpapers tab
+From the top
 Fuel
 Full over maximised windows
 Full width
@@ -184,7 +199,7 @@ GenDock is running
 GenDock is still in use: {}
 GenDock is still running and couldn't be closed: {}
 GenDock isn't in that folder any more
-GenDock needs Windows 11.
+GenDock needs Windows 11, or Windows 10 version 2004 or later.
 GenDock's controls on the island, or Windows' quick settings
 GenDock's own dock
 General
@@ -197,16 +212,19 @@ Gold
 Gold, exchange rates and fuel in Vietnam, asked only while the tab is open
 Google Calendar, Outlook or Todoist, by their secret link
 Graphite
+Group Policy
 Hang from the edge like the notch, or float above it
 Hanging
 Hanging joins the top edge like a laptop notch
 Heavy rain
+Hidden
 Hidden (password). Click to copy it again.
 Hidden on screen and encrypted for your Windows account
 Hide in fullscreen
 Hide the dock
 Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.
 Hold it down and drag
+Hover
 How fast the dock moves
 How large the app icons are
 How long the pointer rests before it opens
@@ -214,9 +232,11 @@ How long volume, caps lock… popups stay
 How quickly the island opens and closes
 How thick the dock is
 How thick the line is over maximised windows
+IME mode
 Icon size
 Icon zoom
 Icons grow under the pointer
+Icons on a side dock
 Images
 In Explorer and on the desktop; arrow keys go on, Space or Esc closes
 In {} days
@@ -246,6 +266,7 @@ Keep password copies
 Keep pill
 Keep room for the island
 Keep what you copy
+Keeps the clock pill visible even when a fullscreen app is open
 Kept in the Tools tab
 Keyboard language
 Language
@@ -262,6 +283,7 @@ Line on Show desktop
 Links
 Live captions
 Loading controls…
+Local Security Policy
 Location
 Lock screen
 Look for updates
@@ -269,10 +291,12 @@ Looking for apps on this PC…
 Looking outside…
 Looking…
 Looking… Windows may ask for your location first
+Lower shows more of what is behind the island and the dock
 Lunar calendar
 Lunar dates and Vietnam's holidays. Type a yearly day like: Giỗ ông nội 16/11 âm
 Lunar {}
 Lyrics and colours while something plays
+Lyrics on closed island
 Magnifier
 Main screen
 Make it…
@@ -305,12 +329,14 @@ Music
 Muted
 Muted apps
 NET
+NPU
 Narrator
 Nature
 Nearby sharing
 Needs Office or LibreOffice (free)
 Needs a password: opening Windows' Wi-Fi list
 Network and internet
+Network connections
 Network on the dock
 Network speed always shown
 Never
@@ -348,6 +374,8 @@ Not converted
 Not converted: {}
 Not converted: {} and {} more
 Not read yet
+Not saved. GenDock can't write to its folder: {}
+Not saved. There is a mistake in config.toml.
 Not set up
 Not supported on this Windows build
 Not there now
@@ -376,14 +404,16 @@ Office couldn't be started
 Office couldn't convert that file
 Office took too long
 On
-On GitHub, every 10 minutes; they are installed when you say so
+On GitHub, every hour; they are installed when you say so
 On the closed island, between the cover and the bars
 On the island, 10 minutes before each one starts
 On the left, under “Settings for my calendars”, pick a calendar.
 One moment
 Only icons on the buttons
+Only open apps
 Only read: GenDock never changes your calendar.
 Only that screen's
+Opacity
 Open
 Open GenDock when you sign in
 Open Google Calendar's settings with the button below.
@@ -394,12 +424,16 @@ Open config file
 Open corners
 Open data folder
 Open height
+Open island
+Open island key
 Open network
 Open width
 Open {}
 Opens Windows' search
+Opens or closes the island from any app
 Opens the Search tab from any app
 Or copy a website's link or a program's path, then press Paste link.
+Other screen
 Over maximised windows
 PC screen only
 Paired
@@ -412,17 +446,22 @@ Permission wasn't given
 Photos
 Pick an area or a window, from any app
 Pin to taskbar
+Pinned
 Pinned items are always kept
+Player doesn't report progress
 Player to follow
+Point at the closed island, or click it
 Pop up when Windows' banners are off
 Popup time
 Popups
 Power and battery
+Power plans
 Press Enter to save
 Preview files with Space
 Prices
 Printers and scanners
 Privacy and security
+Programs and Features
 Project
 Project page
 Push the pointer against the edge to bring the dock back
@@ -444,12 +483,15 @@ Remove GenDock from this PC?
 Removing. Windows may ask for your permission…
 Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.
 Restart
+Restore
+Restore and restart
 Right
 Rose
 Same as Windows
 Saved as {}
 Saved just now
 Saved {} ago
+Saved. Anyone who has the file can read the notes in it.
 Say Yes when Windows asks
 Screen
 Screen time
@@ -470,6 +512,7 @@ Setting up
 Settings
 Settings and clipboard history live here
 Settings error
+Settings, notes, tasks and reminders in one file
 Shape
 Show Windows taskbar
 Show Windows' taskbar
@@ -479,8 +522,10 @@ Show it
 Show messages from chat apps
 Show notch
 Show notifications
+Show the current line on the closed island while playing
 Show tray icon
 Showers
+Shown beside the time; Windows means your short date
 Shown when you have more than one; a click switches
 Shows when it's muted or in use; a click opens its settings
 Shrink to a thin line so it never covers tabs
@@ -492,12 +537,14 @@ Solid when closed
 Some files are still in use: {}
 Song title on the closed island
 Sound
+Sound devices
 Sound on the dock
 Sound output
 Space
 Space between an island dock and the screen edge
 Speakers
 Start
+Start at the top and add below, or centred along the side
 Start button
 Start on the dock
 Start settings
@@ -511,6 +558,7 @@ Storage
 Sunset
 Support GenDock
 Synced lyrics
+System properties
 Tabs
 Task Manager
 Task Manager order
@@ -536,6 +584,8 @@ That picture couldn't be written
 That time is over
 The AI tab is full: hide one to add another.
 The Windows logo in your accent colour, or in Windows' blue
+The backup couldn't be restored. Nothing was changed.
+The backup couldn't be saved.
 The clipboard has no link or program path.
 The closed island stays a thin line; hover it to see the music
 The day before the 1st and 15th of each lunar month
@@ -554,6 +604,7 @@ Their copies stay out of the history
 Theme
 Theme, shape and size of the island
 Themes
+Themes without an accent of their own use it, and follow when it changes
 Then go to another folder or app and drag them out again
 There is no room for the pictures
 There is no room to work in
@@ -568,8 +619,10 @@ This file can't be read: {}
 This file couldn't be converted
 This file isn't whole ({} names)
 This is GenDock {}
+This is no GenDock backup, or it is damaged.
 This is the newest
 This needs Microsoft Office or LibreOffice
+This replaces your settings, notes, tasks and reminders.
 Thunderstorm
 Time's up
 Timer
@@ -584,6 +637,7 @@ Tools
 Top
 Touchpad
 Town or city
+Tray icons
 Troubleshoot
 Try again
 Try another word, or another tab
@@ -623,6 +677,7 @@ Wallpaper
 Wallpapers
 Weather
 Website
+Weekday
 What drops down from the island
 What the closed island shows
 What you copy, kept for later
@@ -632,8 +687,10 @@ When nothing is playing
 When several apps have music, the island shows this one
 Where GenDock goes
 Where things are kept, and the version
+Whether a Chinese, Japanese or Korean keyboard types its own letters or English
 Which assistants the AI tab shows
 Which monitor shows the island
+Which one?
 Which tabs the open island has, and their keys
 While something plays
 Who wrote and what, for Zalo, Messenger and other chats
@@ -645,6 +702,7 @@ Widgets
 Windows
 Windows Security
 Windows Update
+Windows accent colour
 Windows asks for your permission once
 Windows asks once; GenDock then restarts
 Windows behind don't show through; music colours still do
@@ -658,6 +716,7 @@ Windows didn't change the mobile hotspot
 Windows didn't take the certificate
 Windows didn't take the picture
 Windows didn't turn {} on
+Windows features
 Windows go under the dock
 Windows has no support for this file's format
 Windows hasn't found your Bluetooth devices. If its own Bluetooth page keeps searching too, Windows can look for the problem.
@@ -665,6 +724,7 @@ Windows kept {} on
 Windows notifications in the island
 Windows refused the change
 Windows refused the change ({})
+Windows tool
 Windows' folder wasn't found
 Windows' picture support is missing
 Windows' search isn't running, so files are left out
@@ -703,7 +763,7 @@ under 1 min
 {} h {} min
 {} is out of range
 {} is ready
-{} is taken by another app. Pick other keys in Settings, Tabs.
+{} is taken by another app. Pick other keys in Settings.
 {} min
 {} more, scroll here
 {} on the shelf

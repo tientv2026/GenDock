@@ -166,9 +166,14 @@ impl NotifPanel {
         if ctx.cfg.popups.notifications {
             let text = ctx.cfg.notifications.chat_text;
             self.popups.extend(fresh.iter().map(|i| {
-                // A chat's popup says who wrote and what (GenDock).
-                let (app, title) = super::chat::popup_lines(&i.app, &i.aumid, &i.title, &i.body, text);
-                PopupKind::Notification { app, title, aumid: i.aumid.clone() }
+                // A chat's popup says who wrote and what (GenDock); its two
+                // lines are already made, so no body is added to them.
+                if super::chat::is_chat(&i.app, &i.aumid) {
+                    let (app, title) = super::chat::popup_lines(&i.app, &i.aumid, &i.title, &i.body, text);
+                    PopupKind::Notification { app, title, body: String::new(), aumid: i.aumid.clone() }
+                } else {
+                    PopupKind::Notification { app: i.app.clone(), title: i.title.clone(), body: i.body.clone(), aumid: i.aumid.clone() }
+                }
             }));
         }
         self.unread = unread_after(self.unread, fresh.len(), self.is_open);
@@ -187,7 +192,7 @@ impl NotifPanel {
             // Checked and opened as a shell item, never as an
             // explorer.exe command line.
             if !i.aumid.is_empty() {
-                crate::taskbar::pins::launch_app(&i.aumid);
+                crate::search::running::go_to(&i.aumid, &i.app);
             }
         }
         self.dismiss(id);
@@ -315,6 +320,7 @@ impl Panel for NotifPanel {
             return self.draw_message(p, list, tr("You're all caught up"), tr("New notifications from your apps show up here"));
         }
         self.scroll = self.scroll.clamp(0.0, (list_height(&groups) - list.h).max(0.0));
+        crate::ui::scroll::report(list, self.scroll, list_height(&groups), false, WHEEL_STEP);
         let now = now_unix_ms();
         let theme = p.theme.clone();
         p.push_clip(list);
@@ -356,7 +362,7 @@ impl Panel for NotifPanel {
                 let tx = ctx.tx.clone();
                 crate::net::spawn("identity", move || {
                     let exe = std::env::current_exe().unwrap_or_default();
-                    tx.send(AppEvent::Identity(identity::register(exe.parent().unwrap_or(&exe), true)));
+                    tx.send(AppEvent::Identity(identity::set_up(&exe)));
                 });
             }
             NotifAction::DismissAll => {
@@ -392,6 +398,14 @@ impl Panel for NotifPanel {
             }
             _ => false,
         }
+    }
+
+    fn smooth_wheel(&self) -> bool {
+        true
+    }
+
+    fn set_scroll(&mut self, v: f32) {
+        self.scroll = v;
     }
 
     fn on_wheel(&mut self, delta: i32) -> bool {

@@ -6,4 +6,6 @@ pub mod ics;
 pub mod lunar;
 pub mod panel;
 pub mod remind;
+mod repeat;
 pub mod words;
+mod zone;

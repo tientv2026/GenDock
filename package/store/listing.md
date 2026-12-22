@@ -34,7 +34,12 @@ It is an app, not a game. Answer truthfully; these are the facts:
 ## Packages
 
 Upload `dist\GenDock-Store-<version>.msix`. Device family: only Windows 10/11
-Desktop.
+Desktop (Microsoft's name for it). `MinVersion` in `AppxManifest.xml` says from
+which Windows on: since 1.4.0 that is Windows 10, version 2004 (build 19041), the
+oldest one the app runs on. Up to 1.3.0 it was Windows 11.
+
+The package is x64 only. Windows 11 on ARM can run it by emulation; the program
+made for ARM is on GitHub.
 
 ## Store listing: English (United States)
 
@@ -44,8 +49,8 @@ Desktop.
 GenDock puts a small pill at the top of your screen. Point at it, and it opens into an island with the things you use all day. Move away, and it is small again.
 
 WHAT IS IN THE ISLAND
-• Music: whatever plays on your PC, with a seek bar, volume and, if you like, synced lyrics
-• Search: apps, settings and files, with Alt+Space
+• Music: whatever plays on your PC, with a seek bar, volume and, if you like, synced lyrics, on the closed island too
+• Search: apps, settings, Windows' own tools and files, with Alt+Space
 • Calendar and reminders: write "call mum 6pm" and the island tells you then
 • Clipboard history: paste, pin, search or drag out what you copied
 • Quick Controls: volume, brightness, Wi-Fi, Bluetooth and more
@@ -67,7 +72,8 @@ PRIVATE
 No account, no ads, no tracking. Your clipboard, notes and screen time stay on your PC, and their text is encrypted for your Windows account. Notifications are only shown, never saved; switch the tab off and they aren't read. The code is open for everyone to read.
 
 GOOD TO KNOW
-• For Windows 11
+• For Windows 11, and Windows 10 version 2004 or later
+• Windows 10 draws no blur, so the glass is a see-through tint there
 • Converting documents needs Microsoft Office or LibreOffice on the PC; pictures, sound and video need nothing
 • Weather, wallpapers and lyrics need the internet
 • GenDock isn't made by or connected with Microsoft
