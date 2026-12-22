@@ -87,6 +87,8 @@ mod tests {
         assert!(read("scripts/sign-update.ps1").contains("\"GenDock update`n"));
         // Our public key; upstream's is e3a9d873...
         assert!(read("res/update-key.txt").trim().starts_with("1b41f69020637fc4"), "res/update-key.txt is not GenDock's key");
+        // With an `upstream` remote, gh picks PixelPerch's repository unless told.
+        assert!(read("scripts/release.ps1").contains("release create \"v$Version\" -R tientv2026/GenDock"), "release.ps1 names no repository");
     }
 
     // --- Support -------------------------------------------------------------
