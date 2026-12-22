@@ -29,8 +29,10 @@ const FEED: &str = match option_env!("GENDOCK_FEED") {
     Some(f) => f,
     None => "https://github.com/tientv2026/GenDock/releases/latest/download/",
 };
-const SETUP: &str = "GenDock-Setup.exe";
-const EVERY: Duration = Duration::from_secs(10 * 60);
+/// Each kind of PC fetches its own; x64's names are the ones there always were.
+const SETUP: &str = if cfg!(target_arch = "aarch64") { "GenDock-Setup-arm64.exe" } else { "GenDock-Setup.exe" };
+const OFFER: &str = if cfg!(target_arch = "aarch64") { "update-arm64.json" } else { "update.json" };
+const EVERY: Duration = Duration::from_secs(60 * 60);
 /// After signing in, the network takes a moment.
 const FIRST: Duration = Duration::from_secs(20);
 
@@ -58,10 +60,11 @@ fn folder() -> PathBuf {
 
 /// UI thread: starts looking, or only when asked to (`by_itself` off).
 pub fn sync(by_itself: bool, tx: &EventSender) {
+    // The Store's copy needs it too, to start again after a restore.
+    TO_APP.set(Some(tx.clone()));
     if STORE {
         return;
     }
-    TO_APP.set(Some(tx.clone()));
     THREAD.with_borrow_mut(|t| {
         if t.as_ref().is_some_and(|(b, _)| *b == by_itself) {
             return;
@@ -92,9 +95,18 @@ pub fn check_now() {
 
 /// From the Settings window: the app is to do it.
 pub fn ask_install() {
+    ask(TrayCommand::Update);
+}
+
+/// The same for starting again (a backup is put in place then).
+pub fn ask_restart() {
+    ask(TrayCommand::Restart);
+}
+
+fn ask(what: TrayCommand) {
     TO_APP.with_borrow(|t| {
         if let Some(tx) = t {
-            tx.send(AppEvent::Run(TrayCommand::Update));
+            tx.send(AppEvent::Run(what));
         }
     });
 }
@@ -141,7 +153,7 @@ fn fetched(offer: &Offer) -> Option<Vec<u8>> {
 /// Looks at the newest release, and fetches its setup if it is newer.
 fn look(ready: &Option<Offer>) -> Result<Status, String> {
     let net = Net::new().map_err(|e| e.to_string())?;
-    let json = net.json(&format!("{FEED}update.json")).map_err(|e| e.to_string())?.ok_or("no release to be found")?;
+    let json = net.json(&format!("{FEED}{OFFER}")).map_err(|e| e.to_string())?.ok_or("no release to be found")?;
     let offer = match offer::read(json, offer::current()) {
         Found::Latest => return Ok(Status::Latest),
         Found::Refused => return Err("the release isn't signed by the project".into()),

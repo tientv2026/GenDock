@@ -100,6 +100,21 @@ mod tests {
     }
 
     #[test]
+    fn settings_offer_no_youtube_channel_of_upstreams_author() {
+        assert!(!read("src/update/mod.rs").contains("youtube.com"), "update/mod.rs links a YouTube channel");
+        assert!(!read("src/settings/window.rs").contains("Hit::Channel"), "Settings has a YouTube button");
+    }
+
+    #[test]
+    fn notifications_set_up_only_with_gendocks_own_packages() {
+        // Upstream's Windows 10 and ARM packages are signed for PixelPerch.
+        let identity = read("src/setup/identity.rs");
+        let packages: Vec<&str> = identity.match_indices("include_bytes!(\"../../package/").map(|(i, _)| &identity[i..i + 50]).collect();
+        assert!(!packages.is_empty());
+        assert!(packages.iter().all(|p| p.contains("package/gendock")), "{packages:?}");
+    }
+
+    #[test]
     fn issues_and_reports_go_to_gendock_and_its_own_prs_are_not_refused() {
         let mut all = Vec::new();
         files(&root().join(".github"), &["yml", "md"], &mut all);
