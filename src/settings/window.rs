@@ -1652,12 +1652,16 @@ mod tests {
         for (r, h) in &hits {
             assert!(r.x >= 0.0 && r.x + r.w <= W, "{h:?} at {r:?}");
         }
-        assert!(v.notes_h.get() > H, "the newest notes are longer than the window: {}", v.notes_h.get());
+        // GenDock's notes are short paragraphs, so scrolling is tried on long ones (GenDock).
+        let real = std::mem::replace(&mut v.releases, notes::parse(&format!("# 9.9.9 (2026-12-31)\n\n{}", "- A point of its own line\n".repeat(40))));
+        drawn("settings-whats-new-long", &v);
+        assert!(v.notes_h.get() > H, "the long notes are longer than the window: {}", v.notes_h.get());
         // Scrolled to the end, and no further.
         v.scroll = 1.0e6;
         v.clamp_scroll();
         assert!((v.scroll - (v.notes_h.get() - (H - TOP) + BOTTOM_ROOM)).abs() < 0.5, "{}", v.scroll);
         drawn("settings-whats-new-end", &v);
+        v.releases = real;
         v.notes = Some(v.releases.len() - 1);
         v.scroll = 0.0;
         drawn("settings-whats-new-oldest", &v);
