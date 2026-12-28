@@ -14,7 +14,7 @@ use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWi
 use windows::Win32::UI::Shell::PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow};
 use windows::Win32::UI::WindowsAndMessaging::{
     ChangeWindowMessageFilterEx, DeregisterShellHookWindow, EVENT_OBJECT_CLOAKED, EVENT_OBJECT_UNCLOAKED, EnumWindows, FindWindowExW, GA_ROOT,
-    GW_OWNER, GWL_EXSTYLE, GetAncestor, GetClassNameW, GetForegroundWindow, GetPropW, GetWindow, GetWindowLongPtrW,
+    GW_OWNER, GWL_EXSTYLE, GWL_STYLE, WS_CAPTION, GetAncestor, GetClassNameW, GetForegroundWindow, GetPropW, GetWindow, GetWindowLongPtrW,
     GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsWindow, IsWindowVisible, MSGFLT_ALLOW, OBJID_WINDOW, PostMessageW,
     IsIconic, IsZoomed, RegisterShellHookWindow, RegisterWindowMessageW, SC_RESTORE, SC_TASKLIST, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, SetForegroundWindow, ShowWindow,
     GetWindowRect, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos, SwitchToThisWindow, WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WM_CLOSE, WM_SYSCOMMAND, WS_EX_APPWINDOW, WS_EX_NOACTIVATE,
@@ -269,8 +269,39 @@ fn user_is_pressing() -> bool {
     [VK_LBUTTON, VK_MENU, VK_TAB].into_iter().any(|k| unsafe { GetAsyncKeyState(i32::from(k.0)) } < 0)
 }
 
+/// Whether `size`, of a window that isn't maximised, is all of `screen`.
+fn covers(size: (i32, i32), screen: (i32, i32), maximised: bool) -> bool {
+    !maximised && size.0 >= screen.0 && size.1 >= screen.1
+}
+
+/// Whether `hwnd` is minimised and fills its whole screen once it is back: a
+/// fullscreen game that minimised itself.
+fn comes_back_fullscreen(hwnd: HWND) -> bool {
+    use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromRect};
+    use windows::Win32::UI::WindowsAndMessaging::{GetWindowPlacement, WINDOWPLACEMENT, WPF_RESTORETOMAXIMIZED};
+    let mut p = WINDOWPLACEMENT { length: size_of::<WINDOWPLACEMENT>() as u32, ..Default::default() };
+    let mut m = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+    // SAFETY: plain queries; a window that is gone fails them.
+    let known = unsafe {
+        IsIconic(hwnd).as_bool()
+            && GetWindowPlacement(hwnd, &mut p).is_ok()
+            && GetMonitorInfoW(MonitorFromRect(&p.rcNormalPosition, MONITOR_DEFAULTTONEAREST), &mut m).as_bool()
+    };
+    let size = |r: RECT| (r.right - r.left, r.bottom - r.top);
+    known && covers(size(p.rcNormalPosition), size(m.rcMonitor), p.flags.contains(WPF_RESTORETOMAXIMIZED))
+}
+
 fn bring_forward(h: isize) {
     let hwnd = HWND(h as *mut _);
+    // A fullscreen game comes back as with Alt+Tab: in front first, and then
+    // it opens itself. Opened from here, one was told it is active before it
+    // was in front, and no longer kept the mouse on its screen (#405).
+    if comes_back_fullscreen(hwnd) && shell_panel_in_front().is_none() {
+        unsafe { SwitchToThisWindow(hwnd, true) };
+        if wait_until(|| unsafe { GetForegroundWindow() } == hwnd) {
+            return;
+        }
+    }
     unsafe {
         if IsIconic(hwnd).as_bool() {
             let _ = ShowWindow(hwnd, SW_RESTORE);
@@ -291,22 +322,33 @@ fn bring_forward(h: isize) {
             }
             return;
         }
-        // With Start or Search open Windows refuses to hand the foreground
-        // over (nothing else gets past that), and SwitchToThisWindow then only
-        // flashes the button. Closing the panel first lets the switch through.
-        let Some(panel) = shell_panel_in_front() else {
-            SwitchToThisWindow(hwnd, true);
-            return;
-        };
-        let front = GetForegroundWindow();
-        crate::controls::system::send_keys(&[VK_ESCAPE.0]);
-        let closed = wait_until(|| GetForegroundWindow() != front);
-        let done = SetForegroundWindow(hwnd).as_bool();
-        crate::log::debug(&format!("taskbar: activate past {panel:?}; closed {closed}; done {done}"));
-        if !done {
+        // SwitchToThisWindow only flashes the button while Start or Search
+        // is open.
+        if !front_past_panel(hwnd) {
             SwitchToThisWindow(hwnd, true);
         }
     }
+}
+
+/// Puts `hwnd` in front where Start or Search kept it from getting there:
+/// with one open Windows refuses to hand the foreground over (nothing else
+/// gets past that). Closing the panel first lets the switch through.
+fn front_past_panel(hwnd: HWND) -> bool {
+    let Some(panel) = shell_panel_in_front() else { return false };
+    let front = unsafe { GetForegroundWindow() };
+    crate::controls::system::send_keys(&[VK_ESCAPE.0]);
+    let closed = wait_until(|| unsafe { GetForegroundWindow() } != front);
+    let done = unsafe { SetForegroundWindow(hwnd) }.as_bool();
+    crate::log::debug(&format!("taskbar: activate past {panel:?}; closed {closed}; done {done}"));
+    done
+}
+
+/// Gives a menu or list of the dock the focus. Start and Search are drawn
+/// above every other window, so one that is open closes (#357).
+pub fn focus_flyout(hwnd: HWND) {
+    let _ = unsafe { SetForegroundWindow(hwnd) };
+    // Does nothing once the menu is in front.
+    front_past_panel(hwnd);
 }
 
 /// The same from a click on our window `from`, which stays until this is done.
@@ -384,17 +426,44 @@ pub fn close_start() {
     }
 }
 
-/// Opens Windows' Start menu via Explorer's taskbar window so the dock
-/// never steals foreground from the active app and elevated or fullscreen
-/// windows cannot drop or swallow a synthetic Win key.
+/// Opens the Start menu with the Windows key, which other Start menus wait
+/// for too (#330). A program run as administrator or in fullscreen can keep
+/// that key from Windows (#209): with one in front, Explorer is asked instead.
 pub fn open_start() {
-    if let Some(tray) = super::explorer::explorer_main_tray() {
-        unsafe {
+    match super::explorer::explorer_main_tray().filter(|_| keeps_the_key(unsafe { GetForegroundWindow() })) {
+        Some(tray) => unsafe {
             let _ = PostMessageW(Some(tray), WM_SYSCOMMAND, WPARAM(SC_TASKLIST as usize), LPARAM(0));
-        }
-    } else {
-        crate::controls::system::send_keys(&[VK_LWIN.0]);
+        },
+        None => crate::controls::system::send_keys(&[VK_LWIN.0]),
     }
+}
+
+/// Whether the Windows key may not get past `front`.
+fn keeps_the_key(front: HWND) -> bool {
+    if front.is_invalid() {
+        return false;
+    }
+    // Maximised, an ordinary window can be as large as the screen too; one
+    // without a title bar is a fullscreen app all the same.
+    let titled = unsafe { GetWindowLongPtrW(front, GWL_STYLE) } as u32 & WS_CAPTION.0 == WS_CAPTION.0;
+    let ordinary = unsafe { IsZoomed(front) }.as_bool() && titled;
+    let fullscreen = !ordinary && crate::monitors::fills_its_screen(front);
+    fullscreen || is_administrators(front.0 as isize)
+}
+
+/// The program file of a window.
+pub fn program_of(h: isize) -> Option<String> {
+    let mut pid = 0u32;
+    unsafe { GetWindowThreadProcessId(HWND(h as *mut _), Some(&mut pid)) };
+    exe_path(pid)
+}
+
+/// Whether a window is of a program run as administrator: Windows takes no
+/// messages for it from an ordinary program, not even one to close (#281).
+pub fn is_administrators(h: isize) -> bool {
+    let mut pid = 0u32;
+    unsafe { GetWindowThreadProcessId(HWND(h as *mut _), Some(&mut pid)) };
+    pid != 0 && crate::taskmgr::sys::needs_admin(pid)
 }
 
 /// Moves Search, when it is in front, to `spot` (its new top-left, physical
@@ -517,6 +586,14 @@ pub fn stop(hwnd: HWND) {
 mod tests {
     use super::*;
     use crate::taskbar::tasks::TaskList;
+
+    #[test]
+    fn only_a_window_that_covers_the_whole_screen_comes_back_as_a_game() {
+        assert!(covers((2560, 1440), (2560, 1440), false));
+        assert!(covers((2562, 1442), (2560, 1440), false), "with a frame outside the screen");
+        assert!(!covers((2560, 1392), (2560, 1440), false), "a taskbar's room is left");
+        assert!(!covers((2560, 1440), (2560, 1440), true), "a maximised window is no game");
+    }
 
     #[test]
     fn a_fullscreen_app_given_the_front_back_makes_way_once() {

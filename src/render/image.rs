@@ -211,6 +211,44 @@ pub fn exe_icon(dev: &RenderDevice, path: &str) -> Result<ID2D1Bitmap1> {
 /// An icon as a bitmap at its own pixel size, or shrunk (smoothly) to
 /// `max_px` when it is larger. The icon stays the caller's.
 pub fn icon_bitmap(dev: &RenderDevice, icon: HICON, max_px: u32) -> Result<ID2D1Bitmap1> {
+    let (w, h, px) = icon_px(icon, max_px)?;
+    upload_pbgra(dev, w, h, &px)
+}
+
+/// The same for a tray icon on a dark or light dock, where a plain black or
+/// white sign keeps its contrast.
+pub fn sign_bitmap(dev: &RenderDevice, icon: HICON, max_px: u32, dark: bool) -> Result<ID2D1Bitmap1> {
+    let (w, h, px) = icon_px(icon, max_px)?;
+    upload_pbgra(dev, w, h, &readable_sign(px, dark))
+}
+
+/// Alpha from which a pixel counts for a sign's colour, how grey it is
+/// (largest channel less smallest), and how dark or light.
+const SIGN_ALPHA: u8 = 0x60;
+const SIGN_GREY: u8 = 24;
+const SIGN_DARK: u8 = 0x50;
+const SIGN_LIGHT: u8 = 0xD0;
+
+/// Premultiplied BGRA pixels of a sign in one plain tone, turned around when
+/// they'd be lost on a `dark` (or light) dock: apps draw them black or white
+/// to suit Windows' own taskbar (#389). Anything with a colour, or with both
+/// tones, stays as it is.
+fn readable_sign(px: Vec<u8>, dark: bool) -> Vec<u8> {
+    let plain = |c: u8, a: u8| (c as u32 * 255 / a as u32).min(255) as u8;
+    let lost = |p: &[u8]| {
+        let [b, g, r] = [plain(p[0], p[3]), plain(p[1], p[3]), plain(p[2], p[3])];
+        let (low, high) = (b.min(g).min(r), b.max(g).max(r));
+        high - low <= SIGN_GREY && if dark { high <= SIGN_DARK } else { low >= SIGN_LIGHT }
+    };
+    let mut seen = px.chunks_exact(4).filter(|p| p[3] >= SIGN_ALPHA).peekable();
+    if seen.peek().is_none() || !seen.all(lost) {
+        return px;
+    }
+    px.chunks_exact(4).flat_map(|p| [p[3].saturating_sub(p[0]), p[3].saturating_sub(p[1]), p[3].saturating_sub(p[2]), p[3]]).collect()
+}
+
+/// An icon's premultiplied BGRA pixels: (width, height, pixels).
+fn icon_px(icon: HICON, max_px: u32) -> Result<(u32, u32, Vec<u8>)> {
     unsafe {
         let wic: IWICImagingFactory = CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER)?;
         let src = wic.CreateBitmapFromHICON(icon)?;
@@ -221,19 +259,43 @@ pub fn icon_bitmap(dev: &RenderDevice, icon: HICON, max_px: u32) -> Result<ID2D1
         if w.max(h) <= max_px {
             let mut px = vec![0u8; (w * h * 4) as usize];
             conv.CopyPixels(std::ptr::null(), w * 4, &mut px)?;
-            return upload_pbgra(dev, w, h, &px);
+            return Ok((w, h, px));
         }
         let (sw, sh) = ((w * max_px / w.max(h)).max(1), (h * max_px / w.max(h)).max(1));
         let scaler = wic.CreateBitmapScaler()?;
         scaler.Initialize(&conv, sw, sh, WICBitmapInterpolationModeHighQualityCubic)?;
         let mut px = vec![0u8; (sw * sh * 4) as usize];
         scaler.CopyPixels(std::ptr::null(), sw * 4, &mut px)?;
-        upload_pbgra(dev, sw, sh, &px)
+        Ok((sw, sh, px))
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use super::readable_sign;
+
+    #[test]
+    fn a_plain_sign_is_turned_around_only_where_it_is_lost() {
+        // Clear, a soft edge and solid: OpenLogi's black sign (#389).
+        let black = vec![0, 0, 0, 0, 0, 0, 0, 128, 0, 0, 0, 255];
+        let white = vec![0, 0, 0, 0, 128, 128, 128, 128, 255, 255, 255, 255];
+        assert_eq!(readable_sign(black.clone(), true), white);
+        assert_eq!(readable_sign(white.clone(), false), black);
+        assert_eq!(readable_sign(black.clone(), false), black);
+        assert_eq!(readable_sign(white.clone(), true), white);
+    }
+
+    #[test]
+    fn icons_with_a_colour_or_both_tones_stay_as_they_are() {
+        let navy = vec![0x50, 0, 0, 255, 0x40, 0, 0, 255];
+        let both = vec![0, 0, 0, 255, 255, 255, 255, 255];
+        let clear = vec![0; 8];
+        for px in [navy, both, clear] {
+            assert_eq!(readable_sign(px.clone(), true), px);
+            assert_eq!(readable_sign(px.clone(), false), px);
+        }
+    }
+
     /// What making a small picture of a 4K one takes for a moment:
     /// cargo test live_memory_of_a_big_picture -- --ignored --nocapture
     #[test]

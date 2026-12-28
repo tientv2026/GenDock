@@ -422,6 +422,28 @@ pub fn click_action(g: &Group, active: Option<isize>, minimised: impl Fn(isize) 
     }
 }
 
+/// What a click with the middle button on an app does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MiddleClick {
+    /// Another window of it, as on Windows' taskbar.
+    New,
+    Close(isize),
+    /// Several windows, and none of them in front: show them to choose from.
+    Choose,
+    Nothing,
+}
+
+/// With `closes` it closes the app's window: the only one, or the one in
+/// front. It never closes several at once (#403).
+pub fn middle_action(g: &Group, active: Option<isize>, closes: bool) -> MiddleClick {
+    match g.windows.as_slice() {
+        _ if !closes => MiddleClick::New,
+        [] => MiddleClick::Nothing,
+        [only] => MiddleClick::Close(*only),
+        several => active.filter(|a| several.contains(a)).map_or(MiddleClick::Choose, MiddleClick::Close),
+    }
+}
+
 /// What a shell hook message means for the taskbar.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ShellEvent {
@@ -465,6 +487,17 @@ mod tests {
 
     fn pin_exe(exe: &str) -> PinKeys {
         PinKeys { aumid: None, exe: Some(exe.into()) }
+    }
+
+    #[test]
+    fn the_middle_button_closes_one_window_at_most_and_only_when_asked_to() {
+        let app = |windows: &[isize]| Group { key: "a".into(), pin: Some(0), windows: windows.to_vec(), flashing: false };
+        assert_eq!(middle_action(&app(&[7]), Some(7), false), MiddleClick::New);
+        assert_eq!(middle_action(&app(&[]), None, false), MiddleClick::New);
+        assert_eq!(middle_action(&app(&[]), Some(7), true), MiddleClick::Nothing, "a pinned app that isn't running");
+        assert_eq!(middle_action(&app(&[7]), None, true), MiddleClick::Close(7), "in front or not");
+        assert_eq!(middle_action(&app(&[7, 8]), Some(8), true), MiddleClick::Close(8));
+        assert_eq!(middle_action(&app(&[7, 8]), Some(9), true), MiddleClick::Choose);
     }
 
     #[test]

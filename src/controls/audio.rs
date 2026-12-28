@@ -1,7 +1,7 @@
 //! Speaker volume, output device and microphone mute (Core Audio).
 
 use windows::Win32::Devices::FunctionDiscovery::PKEY_Device_FriendlyName;
-use windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume;
+use windows::Win32::Media::Audio::Endpoints::{IAudioEndpointVolume, IAudioMeterInformation};
 use windows::Win32::Foundation::S_OK;
 use windows::Win32::Media::Audio::{
     AudioSessionStateActive, AudioSessionStateExpired, DEVICE_STATE_ACTIVE, EDataFlow, IAudioSessionControl2, IAudioSessionManager2, IMMDevice,
@@ -23,7 +23,7 @@ pub struct Output {
 
 /// An app playing through the speakers: its program (`key`), the name
 /// shown, and its own level.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct AppVolume {
     pub key: String,
     pub name: String,
@@ -31,6 +31,11 @@ pub struct AppVolume {
     pub muted: bool,
     /// A stream of it is running, so it can be heard (#236).
     pub active: bool,
+    /// How loud it is right now, before its volume (0..=1): a running stream
+    /// can be silent all the time.
+    pub peak: f32,
+    /// The processes its sound comes from.
+    pub pids: Vec<u32>,
 }
 
 /// One audio session; an app can have several.
@@ -40,6 +45,8 @@ struct Session {
     level: f32,
     muted: bool,
     active: bool,
+    peak: f32,
+    pid: u32,
 }
 
 /// One row per program, its sessions together (the loudest stands for it),
@@ -50,11 +57,13 @@ fn app_rows(sessions: Vec<Session>) -> Vec<AppVolume> {
         match rows.iter_mut().find(|r| r.key.eq_ignore_ascii_case(&s.key)) {
             Some(r) => {
                 r.active |= s.active;
+                r.peak = r.peak.max(s.peak);
+                r.pids.push(s.pid);
                 if s.level > r.level {
                     (r.level, r.muted) = (s.level, s.muted);
                 }
             }
-            None => rows.push(AppVolume { key: s.key, name: s.name, level: s.level, muted: s.muted, active: s.active }),
+            None => rows.push(AppVolume { key: s.key, name: s.name, level: s.level, muted: s.muted, active: s.active, peak: s.peak, pids: vec![s.pid] }),
         }
     }
     rows.sort_by_key(|r| r.name.to_lowercase());
@@ -183,14 +192,16 @@ fn session(c: IAudioSessionControl2) -> Option<(Session, ISimpleAudioVolume)> {
         if c.IsSystemSoundsSession() == S_OK || state == AudioSessionStateExpired {
             return None;
         }
-        let key = crate::taskmgr::sys::exe_path(c.GetProcessId().ok()?)?;
+        let pid = c.GetProcessId().ok()?;
+        let key = crate::taskmgr::sys::exe_path(pid)?;
         let name = crate::taskmgr::sys::file_description(&key)
             .filter(|d| !d.trim().is_empty())
             .unwrap_or_else(|| std::path::Path::new(&key).file_stem().map_or_else(|| key.clone(), |s| s.to_string_lossy().into_owned()));
         let vol: ISimpleAudioVolume = c.cast().ok()?;
         let level = vol.GetMasterVolume().ok()?;
         let muted = vol.GetMute().ok()?.as_bool();
-        Some((Session { key, name, level, muted, active: state == AudioSessionStateActive }, vol))
+        let peak = c.cast::<IAudioMeterInformation>().and_then(|m| m.GetPeakValue()).unwrap_or(0.0);
+        Some((Session { key, name, level, muted, active: state == AudioSessionStateActive, peak, pid }, vol))
     }
 }
 
@@ -268,7 +279,7 @@ mod tests {
     use super::*;
 
     fn session(key: &str, name: &str, level: f32) -> Session {
-        Session { key: key.into(), name: name.into(), level, muted: false, active: false }
+        Session { key: key.into(), name: name.into(), level, muted: false, active: false, peak: 0.0, pid: 1 }
     }
 
     #[test]

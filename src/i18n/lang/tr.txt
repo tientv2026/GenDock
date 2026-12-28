@@ -49,9 +49,14 @@ Bottom	Alt
 Brightness	Parlaklık
 Built-in screen	Dahili ekran
 Click	Tıkla
+Click here to give it a star on GitHub	GitHub'da yıldız vermek için buraya tıklayın
+Click here to rate it in the Microsoft Store	Microsoft Store'da puanlamak için buraya tıklayın
 Ctrl+Shift+Space	Ctrl+Shift+Space
+Cut	Kes
 Device Manager	Aygıt Yöneticisi
 Disk Management	Disk Yönetimi
+Do you like GenDock?	GenDock'ü beğendiniz mi?
+Empty Recycle Bin	Geri Dönüşüm Kutusu'nu boşalt
 Environment variables	Ortam değişkenleri
 Group Policy	Grup İlkesi
 Hover	Üzerine gelme
@@ -60,9 +65,12 @@ Network connections	Ağ bağlantıları
 Open island	Adayı aç
 Open island key	Ada açma tuşu
 Opens or closes the island from any app	Herhangi bir uygulamadan adayı açar veya kapatır
+Opens with a click; drop files on it to delete them	Tıklayınca açılır; silmek için dosyaları üzerine bırakın
+Paste	Yapıştır
 Point at the closed island, or click it	Kapalı adanın üzerine gelin veya tıklayın
 Power plans	Güç planları
 Programs and Features	Programlar ve Özellikler
+Recycle Bin	Geri Dönüşüm Kutusu
 Screen {}	Ekran {}
 Brightness can't be changed on this screen	Bu ekranda parlaklık değiştirilemez
 Busy	Meşgul
@@ -277,6 +285,7 @@ Microphone in use	Mikrofon kullanımda
 Microphone is muted	Mikrofon sessiz
 Microphone mute	Mikrofonu sessize al
 Microphone on the dock	Dock'ta mikrofon
+Middle-click closes an app	Orta tıklama uygulamayı kapatır
 Minimal	Minimal
 Mirror Windows notifications in the island	Windows bildirimlerini adada göster
 Mobile hotspot	Mobil etkin nokta
@@ -456,6 +465,7 @@ Search key	Arama tuşu
 Search the web for “{}”	Web'de ara: “{}”
 Second screen only	Yalnızca ikinci ekran
 Secured	Güvenli
+Select all	Tümünü seç
 Set up	Ayarla
 Setting up	Ayarlanıyor
 Settings	Ayarlar
@@ -621,7 +631,7 @@ Wi-Fi is off	Wi-Fi kapalı
 Wi-Fi or cable; a click shows how fast it is	Wi-Fi veya kablolu bağlantı hızını görmek için tıklayın
 Network speed always shown	Ağ hızını her zaman göster
 Down and up beside the icon, every second	İndirme ve yükleme hızları simgenin yanında her saniye güncellenir
-Sound on the dock	Görev çubuğunda ses
+Sound on the dock	Dock'ta ses
 Its level; a click opens the volume, the wheel over it turns it	Ses düzeyini gösterir; tıklayınca açılır, üzerinde tekerlek çevirince değişir
 Widgets	Pencere öğeleri
 Windows	Windows
@@ -719,6 +729,7 @@ Click to add	Eklemek için tıklayın
 It is in the AI tab already.	Zaten yapay zekâ sekmesinde.
 Looking for apps on this PC…	Bu bilgisayardaki uygulamalar aranıyor…
 No AI apps found on this PC.	Bu bilgisayarda yapay zekâ uygulaması bulunamadı.
+The AI apps on this PC are all in the AI tab.	Bu bilgisayardaki yapay zekâ uygulamalarının hepsi zaten yapay zekâ sekmesinde.
 Nothing to do	Yapılacak bir şey yok
 Or copy a website's link or a program's path, then press Paste link.	Bir site bağlantısı veya program yolu da kopyalayabilirsiniz. Ardından “Bağlantıyı yapıştır” düğmesine basın.
 Other screen	Diğer ekran
@@ -732,10 +743,11 @@ When several apps have music, the island shows this one	Birden çok uygulamada m
 Which assistants the AI tab shows	Yapay zekâ sekmesinin gösterdiği asistanlar
 Pop up when Windows' banners are off	Windows bildirim bantları kapalıyken de göster
 Turn off an app's banners in Windows to see it only here	Bildirimleri yalnızca burada görmek için uygulamanın bildirim bantlarını Windows’ta kapatın
-Search on the dock	Görev çubuğunda arama
+Search on the dock	Dock'ta arama
 Opens Windows' search	Windows aramasını açar
 Support GenDock	GenDock'ü destekle
 Start on the dock	Dock'ta Başlat
+Off: it opens a new window, as on Windows' taskbar	Kapalı: Windows görev çubuğundaki gibi yeni bir pencere açar
 Off: the Windows key still opens Start	Kapalı: Windows tuşu Başlat'ı yine açar
 Todo	Yapılacaklar
 {} done	{} tamamlandı
@@ -747,6 +759,10 @@ Bluetooth devices disconnecting	Bluetooth cihazlarının bağlantısı kesildiğ
 Frequent	Sık kullanılanlar
 Pinned	Sabitlenenler
 Tray icons	Tepsi simgeleri
+Icons by the clock	Saatin yanındaki simgeler
+Ticked ones stay on the dock, the others go under ^	İşaretli olanlar dock'ta kalır, diğerleri ^ altına gider
+No app has an icon there now.	Şu anda orada simgesi olan bir uygulama yok.
+Turn on GenDock's taskbar to choose them here.	Buradan seçmek için GenDock görev çubuğunu açın.
 Hidden	Gizli
 Centred	Ortada
 From the top	Üstte
@@ -770,6 +786,25 @@ This replaces your settings, notes, tasks and reminders.	Ayarlarınızın, notla
 The backup couldn't be saved.	Yedek kaydedilemedi.
 This is no GenDock backup, or it is damaged.	Bu bir GenDock yedeği değil ya da bozuk.
 The backup couldn't be restored. Nothing was changed.	Yedek geri yüklenemedi. Hiçbir şey değiştirilmedi.
+What's new	Yenilikler
+Everything that changed in each version	Her sürümde değişen her şey
+Back	Geri
+Light under the pointer	İşaretçinin altındaki ışık
+The light square behind the icon you point at	İşaret ettiğiniz simgenin arkasındaki açık renkli kare
+Do not disturb	Rahatsız etmeyin
+Month	Ay
+Year	Yıl
+{}% less	%{} daha az
+{}% more	%{} daha fazla
+Same as before	Öncekiyle aynı
+Keep screen time	Ekran süresini sakla
+Older days go at the next start or the next day	Daha eski günler sonraki açılışta veya ertesi gün silinir
+2 weeks	2 hafta
+3 months	3 ay
+1 year	1 yıl
+2 years	2 yıl
+Compact status icons	Kompakt durum simgeleri
+Less space between the status icons, without smaller icons	Durum simgelerini küçültmeden aralarındaki boşluğu azaltır
 
 # GenDock
 Every year on {} of the lunar calendar	Her yıl ay takvimine göre {}

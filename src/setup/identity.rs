@@ -18,7 +18,7 @@ use windows::Management::Deployment::{AddPackageOptions, PackageManager};
 use windows::Win32::Foundation::{CloseHandle, ERROR_CANCELLED};
 use windows::Win32::Security::Cryptography::{
     CERT_CONTEXT, CERT_FIND_EXISTING, CERT_FIND_SUBJECT_STR_W, CERT_OPEN_STORE_FLAGS, CERT_STORE_ADD_REPLACE_EXISTING, CERT_STORE_OPEN_EXISTING_FLAG, CERT_STORE_PROV_SYSTEM_W,
-    CERT_STORE_READONLY_FLAG, CERT_SYSTEM_STORE_LOCAL_MACHINE, CertAddEncodedCertificateToStore, CertCloseStore, CertOpenStore, CertCreateCertificateContext, CertDeleteCertificateFromStore,
+    CERT_STORE_READONLY_FLAG, CERT_SYSTEM_STORE_LOCAL_MACHINE, CertAddEncodedCertificateToStore, CertCloseStore, CertCompareCertificateName, CertOpenStore, CertCreateCertificateContext, CertDeleteCertificateFromStore,
     CertDuplicateCertificateContext, CertFindCertificateInStore, CertFreeCertificateContext, HCERTSTORE, PKCS_7_ASN_ENCODING, X509_ASN_ENCODING,
 };
 use windows::Win32::System::Threading::{GetExitCodeProcess, INFINITE, WaitForSingleObject};
@@ -98,19 +98,32 @@ impl Store {
         }
     }
 
-    /// Takes every certificate of GenDock's out (earlier ones too).
+    /// Takes every certificate of GenDock's out (earlier ones too): those
+    /// whose subject is exactly ours. The search matches any subject that only
+    /// contains the name, and those are left alone (GHSA-rfh6-5x47-2vq6).
     fn clear(&self) -> Result<()> {
         unsafe {
+            let ours = CertCreateCertificateContext(X509_ASN_ENCODING, ours().certificate);
+            if ours.is_null() {
+                return Err(Error::from_thread());
+            }
             let mut last: Option<*const CERT_CONTEXT> = None;
-            loop {
+            let out = loop {
                 let found = CertFindCertificateInStore(self.0, X509_ASN_ENCODING | PKCS_7_ASN_ENCODING, 0, CERT_FIND_SUBJECT_STR_W, Some(SUBJECT.as_ptr().cast()), last);
                 if found.is_null() {
-                    return Ok(());
+                    break Ok(());
                 }
-                // Deleting frees what it is given; the search goes on from `found`.
-                CertDeleteCertificateFromStore(CertDuplicateCertificateContext(Some(found)))?;
+                if CertCompareCertificateName(X509_ASN_ENCODING, &(*(*found).pCertInfo).Subject, &(*(*ours).pCertInfo).Subject).as_bool() {
+                    // Deleting frees what it is given; the search goes on from `found`.
+                    if let Err(e) = CertDeleteCertificateFromStore(CertDuplicateCertificateContext(Some(found))) {
+                        let _ = CertFreeCertificateContext(Some(found));
+                        break Err(e);
+                    }
+                }
                 last = Some(found);
-            }
+            };
+            let _ = CertFreeCertificateContext(Some(ours));
+            out
         }
     }
 }
@@ -178,8 +191,7 @@ fn add(dir: &Path) -> Result<()> {
     for p in registered() {
         PackageManager::new()?.RemovePackageAsync(&p.Id()?.FullName()?)?.join()?;
     }
-    let file = std::env::temp_dir().join(format!("GenDock-{}.msix", std::process::id()));
-    std::fs::write(&file, ours().package).map_err(|e| Error::new(HRESULT(-1), e.to_string()))?;
+    let (file, held) = super::install::stage_temp("GenDock.msix", ours().package).map_err(|e| Error::new(HRESULT(-1), e.to_string()))?;
     let uri = |p: &Path| Uri::CreateUri(&HSTRING::from(crate::tools::libre::address(p)));
     let done = (|| {
         let how = AddPackageOptions::new()?;
@@ -187,7 +199,10 @@ fn add(dir: &Path) -> Result<()> {
         let r = PackageManager::new()?.AddPackageByUriAsync(&uri(&file)?, &how)?.join()?;
         if r.IsRegistered()? { Ok(()) } else { Err(Error::new(r.ExtendedErrorCode()?, r.ErrorText()?.to_string_lossy())) }
     })();
-    let _ = std::fs::remove_file(&file);
+    drop(held);
+    if let Some(d) = file.parent() {
+        let _ = std::fs::remove_dir_all(d);
+    }
     done
 }
 

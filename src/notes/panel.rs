@@ -15,7 +15,7 @@ use crate::log;
 use crate::panels::{Ctx, Panel, PanelId};
 use crate::ui::hit::{Action, HitRegion};
 use crate::ui::painter::{Align, Painter, TextStyle};
-use crate::ui::textbox::TextBox;
+use crate::ui::textbox::{Clicked, TextBox};
 
 const LIST_W: f32 = 158.0;
 const GAP: f32 = 10.0;
@@ -48,9 +48,10 @@ pub struct NotesPanel {
     text: TextBox,
     /// Where they are kept, once read.
     file: Option<PathBuf>,
-    /// Written in since it was saved.
+    /// Written in since the last save began.
     dirty: bool,
     saved_at: u64,
+    saver: kept::Saver,
     delete_armed: Option<u64>,
     scroll: f32,
     /// The list as drawn last, to know what the wheel is over.
@@ -92,16 +93,34 @@ impl NotesPanel {
         }
     }
 
+    /// Keeps what was written: now and then in the background, or `at_once`
+    /// before going on.
     fn save(&mut self, at_once: bool) {
-        if !self.dirty || (!at_once && tick_ms().saturating_sub(self.saved_at) < SAVE_MS) {
+        let last = if at_once { self.saver.wait() } else { self.saver.result() };
+        self.saved(last);
+        if !self.dirty || (!at_once && (self.saver.busy() || tick_ms().saturating_sub(self.saved_at) < SAVE_MS)) {
             return;
         }
-        let Some(file) = &self.file else { return };
+        let Some(file) = self.file.clone() else { return };
         self.saved_at = tick_ms();
-        match kept::save(file, &tidied(&self.notes)) {
-            Ok(()) => self.dirty = false,
-            Err(e) => log::debug(&format!("keeping the notes failed: {e}")),
+        self.dirty = false;
+        let notes = self.notes.clone();
+        let save = move || kept::save(&file, &tidied(&notes));
+        let begun = if at_once { save() } else { self.saver.start(save) };
+        self.saved(begun);
+    }
+
+    /// What couldn't be saved is still to be.
+    fn saved(&mut self, how: std::io::Result<()>) {
+        if let Err(e) = how {
+            self.dirty = true;
+            log::debug(&format!("keeping the notes failed: {e}"));
         }
+    }
+
+    /// Whether something written isn't on the disk yet.
+    fn unsaved(&self) -> bool {
+        self.dirty || self.saver.busy()
     }
 
     fn new_note(&mut self) {
@@ -168,7 +187,7 @@ impl NotesPanel {
         let small = TextStyle { size: 11.0, color: theme.subtext, ..TextStyle::default() };
         let now = now_unix_ms();
         let words = if now - n.at_ms < 60_000 { tr("Saved just now").to_string() } else { trf("Saved {} ago", &[&relative_time(now, n.at_ms)]) };
-        p.text(if self.dirty { "…" } else { &words }, RectF { w: foot.w - 110.0, ..foot }, &small);
+        p.text(if self.unsaved() { "…" } else { &words }, RectF { w: foot.w - 110.0, ..foot }, &small);
         let bin = if clear_confirmed(self.delete_armed, tick_ms()) {
             let b = RectF { x: foot.x + foot.w - 96.0, w: 100.0, ..foot };
             p.round_rect(b, b.h / 2.0, faint(DANGER, 0x33));
@@ -233,7 +252,7 @@ impl Panel for NotesPanel {
 
     /// Only until what was written is kept, or the question is gone.
     fn tick_ms(&self) -> Option<u32> {
-        (self.dirty || self.delete_armed.is_some()).then_some(500)
+        (self.unsaved() || self.delete_armed.is_some()).then_some(500)
     }
 
     fn on_char(&mut self, c: char, ctx: &mut Ctx) -> bool {
@@ -261,6 +280,13 @@ impl Panel for NotesPanel {
         }
         self.text.keys.focus(ctx.hwnd);
         true
+    }
+
+    /// Cut, Copy and Paste with the mouse (#393).
+    fn on_right_click(&mut self, x: f32, y: f32, ctx: &mut Ctx) -> Option<Clicked> {
+        let on = self.text.right_click(x, y)?;
+        self.text.keys.focus(ctx.hwnd);
+        Some(on)
     }
 
     fn on_press_move(&mut self, x: f32, y: f32) {
@@ -331,6 +357,40 @@ mod tests {
         assert_eq!(titles(&n).len(), 2);
         assert!(titles(&n).contains(&"Call") && titles(&n).contains(&"Milk"));
         std::fs::remove_file(kept::test_file("notes-again")).unwrap();
+    }
+
+    #[test]
+    fn typing_goes_on_while_the_notes_are_saved_and_all_of_it_is_kept() {
+        let mut n = panel("notes-background");
+        // A disk that takes until told.
+        let (go, wait) = std::sync::mpsc::channel::<()>();
+        n.saver.start(move || wait.recv().map_err(std::io::Error::other)).unwrap();
+        write(&mut n, "Mil");
+        n.save(false);
+        assert!(n.dirty && n.unsaved(), "one at a time");
+        write(&mut n, "k");
+        go.send(()).unwrap();
+        n.save(true);
+        assert!(!n.unsaved());
+        assert_eq!(kept::load::<Vec<Note>>(&kept::test_file("notes-background"))[0].text, "Milk");
+        std::fs::remove_file(kept::test_file("notes-background")).unwrap();
+    }
+
+    #[test]
+    fn a_save_that_failed_is_tried_again() {
+        let mut n = panel("notes-failed");
+        write(&mut n, "a");
+        n.dirty = false;
+        n.saver.start(|| Err(std::io::Error::other("full"))).unwrap();
+        while n.saver.busy() {
+            std::thread::yield_now();
+        }
+        n.saved_at = tick_ms();
+        n.save(false);
+        assert!(n.dirty);
+        n.save(true);
+        assert!(!n.unsaved());
+        std::fs::remove_file(kept::test_file("notes-failed")).unwrap();
     }
 
     #[test]

@@ -16,6 +16,9 @@ merge takes something back.
 | Support button "Support GenDock" opens https://tientv.com/#ung-ho | `update/mod.rs` (`SPONSOR`), `settings/window.rs`, `.github/FUNDING.yml` | `support_goes_to_tientv` |
 | Settings' Data & about has no YouTube button (upstream's links its author's channel) | `settings/window.rs` (`update_buttons`), `update/mod.rs` | `settings_offer_no_youtube_channel_of_upstreams_author` |
 | Identity packages are only GenDock's; upstream's Windows 10 and ARM ones are not taken (GenDock's own are still to be made with `make-package.ps1 -Others`) | `setup/identity.rs` (`ours`), `package/` | `notifications_set_up_only_with_gendocks_own_packages` |
+| What's new in Settings shows GenDock's own `CHANGELOG.md` (from 1.2.9 on), never upstream's notes with their download links; `release.ps1` adds each release's notes on top | `CHANGELOG.md`, `settings/notes.rs` (its test asks for 1.2.9 as the oldest), `scripts/release.ps1` | `whats_new_shows_gendocks_own_notes` |
+| The one question after seven days asks for a star on tientv2026/GenDock; the Store's review link is a placeholder until GenDock has its own Store id (upstream's is its author's app) | `rating.rs` (`PAGE`, `STORE_REVIEW`) | `the_one_question_asks_for_a_star_on_gendock_not_upstream` |
+| Upstream's Sponsors section, CodeRabbit line and GOVERNANCE.md (they name its maintainer) are left out | `README.md`, `CONTRIBUTING.md` | `upstreams_sponsors_and_governance_are_left_out` |
 | Issue templates, CONTRIBUTING, SECURITY and the rest point to tientv2026/GenDock; upstream's PR check (no AI co-authors) is left out | `.github/`, `*.md` in the root | `issues_and_reports_go_to_gendock_and_its_own_prs_are_not_refused` |
 | Vietnamese corrections ("Trang dự án", "Ủng hộ GenDock") | `i18n/lang/vi.txt` | `vietnamese_keeps_our_corrections` |
 | Dock: Store web apps in Edge (Facebook, TikTok) and each Chrome profile get their own button; Chrome's main window stays on its pin | `taskbar/tasks.rs` (`matches_pin`, `pin_for`, `install_suffix`) | `store_web_apps_in_edge_get_their_own_button`, `each_chrome_profile_gets_its_own_button_and_the_main_window_its_pin`, `a_store_web_app_joins_its_own_pin` |
@@ -33,7 +36,8 @@ Adding a GenDock feature or fix: add its row here and its test in
 2. In conflicts, take upstream's change and put GenDock's back on top of it
    (rename, links, key, support page, the dock rules above). Never take
    upstream's `res/update-key.txt`, `package/gendock.*`, `package/content`,
-   icons, LICENSE, `.github/workflows/pr-check.yml` or any `package/pixelperch*`. Upstream keeps some
+   icons, LICENSE, `.github/workflows/pr-check.yml`, any `package/pixelperch*`,
+   `CHANGELOG.md` or `GOVERNANCE.md`. Upstream keeps some
    files with CRLF endings; keep theirs, or every line conflicts next time.
 3. Rename what upstream newly wrote: `git grep -n -i pixelperch -- src` must
    find nothing. Then `$env:NP_WRITE_KEYS=1; cargo test keys_txt` and add the

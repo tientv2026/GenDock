@@ -12,7 +12,7 @@ pub mod shell;
 
 use std::collections::HashMap;
 
-use crate::i18n::{Lang, tr, trf};
+use crate::i18n::{Lang, fold, tr, trf};
 use pages::{PAGES, TOOLS};
 
 /// An app from Windows' Applications folder.
@@ -91,7 +91,7 @@ const SAME_NAME: usize = 2;
 
 /// How well `name` answers `query`, lower being better; `None`: not at all.
 pub fn score(name: &str, query: &str) -> Option<u32> {
-    let (name, query) = (name.to_lowercase(), query.trim().to_lowercase());
+    let (name, query) = (fold(name), fold(query.trim()));
     if query.is_empty() {
         return None;
     }
@@ -185,6 +185,16 @@ fn local_page(lang: Lang, query: &str) -> Option<&'static str> {
         (Lang::ZhCn, "节电模式") => Some("Power and battery"),
         (Lang::ZhCn, "字号") => Some("Text size"),
         (Lang::ZhCn, "时区") => Some("Date and time"),
+        (Lang::ZhTw, "解除安裝應用程式") => Some("Installed apps"),
+        (Lang::ZhTw, "解析度") => Some("Display"),
+        (Lang::ZhTw, "深色模式") => Some("Colors"),
+        (Lang::ZhTw, "桌布") => Some("Background"),
+        (Lang::ZhTw, "音訊輸出") => Some("Sound"),
+        (Lang::ZhTw, "聲音輸出") => Some("Sound"),
+        (Lang::ZhTw, "無線網路") => Some("Wi-Fi"),
+        (Lang::ZhTw, "省電模式") => Some("Power and battery"),
+        (Lang::ZhTw, "文字大小") => Some("Text size"),
+        (Lang::ZhTw, "時區") => Some("Date and time"),
         (Lang::Vi, "gỡ ứng dụng") => Some("Installed apps"),
         (Lang::Vi, "độ phân giải") => Some("Display"),
         (Lang::Vi, "chế độ tối") => Some("Colors"),
@@ -338,7 +348,7 @@ fn rank_in(apps: &[AppItem], files: &[String], query: &str, lang: Lang) -> Vec<F
     // Equals keep their order (files: the newest first).
     all.sort_by_key(|(s, _)| *s);
     let web = Found { name: trf("Search the web for “{}”", &[&query]), detail: String::new(), target: Target::Web(query.into()) };
-    let answer = calc::eval(query).map(|v| Found { name: format!("= {}", calc::shown(v)), detail: k!("Copy").into(), target: Target::Answer(calc::shown(v)) });
+    let answer = calc::answer(query).map(|a| Found { name: format!("= {a}"), detail: k!("Copy").into(), target: Target::Answer(a) });
     answer.into_iter().chain(all.into_iter().map(|(_, f)| f).take(MOST)).chain([web]).collect()
 }
 
@@ -363,6 +373,15 @@ mod tests {
 
     fn app(name: &str) -> AppItem {
         AppItem { name: name.into(), id: format!("id-{name}") }
+    }
+
+    #[test]
+    fn turkish_names_are_found_typed_in_either_case() {
+        for (name, typed) in [("İpuçları", "ipuçları"), ("IŞIK", "ışık"), ("Işık", "IŞIK"), ("ısı", "ISI")] {
+            assert_eq!(score(name, typed), Some(0), "{name} {typed}");
+        }
+        assert_eq!(score("İş Bankası", "iş"), Some(10));
+        assert_eq!(rank(&[app("İpuçları")], &[], "ipuç")[0].name, "İpuçları");
     }
 
     #[test]

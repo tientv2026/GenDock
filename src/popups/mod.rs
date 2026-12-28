@@ -32,6 +32,9 @@ pub enum PopupKind {
     Reminder { what: String, when: String },
     /// `aumid`: the app it came from, opened by a click (empty: unknown).
     Notification { app: String, title: String, body: String, aumid: String },
+    /// Asks once for a rating in the Store, or a star on GitHub; a click opens
+    /// the page for it (`rating.rs`).
+    Rate,
     /// Something the Tools tab has done (or couldn't do).
     Note { glyph: char, title: String, detail: String },
 }
@@ -47,7 +50,7 @@ impl PopupKind {
         match self {
             PopupKind::Error(_) => ERROR_MS,
             PopupKind::Timer { .. } => TIMER_MS,
-            PopupKind::Reminder { .. } => REMINDER_MS,
+            PopupKind::Reminder { .. } | PopupKind::Rate => REMINDER_MS,
             PopupKind::Notification { app, aumid, .. } if crate::notifications::chat::is_chat(app, aumid) => crate::notifications::chat::SHOWS_MS,
             PopupKind::Bluetooth { .. } | PopupKind::BluetoothGone { .. } | PopupKind::Wifi { .. } | PopupKind::Notification { .. } | PopupKind::Note { .. } => LONG_MS,
             _ => configured,
@@ -58,7 +61,7 @@ impl PopupKind {
     pub fn size(&self) -> SizeClass {
         match self {
             PopupKind::Volume { .. } | PopupKind::Brightness(_) | PopupKind::Mic(_) | PopupKind::Caps(_) => SizeClass::Level,
-            PopupKind::Bluetooth { .. } | PopupKind::BluetoothGone { .. } | PopupKind::Wifi { .. } | PopupKind::Error(_) | PopupKind::Timer { .. } | PopupKind::Reminder { .. } | PopupKind::Notification { .. } | PopupKind::Note { .. } => {
+            PopupKind::Bluetooth { .. } | PopupKind::BluetoothGone { .. } | PopupKind::Wifi { .. } | PopupKind::Error(_) | PopupKind::Timer { .. } | PopupKind::Reminder { .. } | PopupKind::Notification { .. } | PopupKind::Rate | PopupKind::Note { .. } => {
                 SizeClass::Popup
             },
         }
@@ -71,7 +74,7 @@ impl PopupKind {
 
     /// Waits until it can be seen, when the island is hidden or open.
     pub fn can_wait(&self) -> bool {
-        matches!(self, PopupKind::Reminder { .. })
+        matches!(self, PopupKind::Reminder { .. } | PopupKind::Rate)
     }
 
     /// `other` takes its place; two reminders both show.
@@ -111,12 +114,28 @@ impl PopupQueue {
 
     /// The popup to show at `now_ms`, advancing past expired ones.
     pub fn current(&mut self, now_ms: u64) -> Option<&PopupKind> {
+        self.current_allowed(now_ms, |_| true)
+    }
+
+    /// As `current`, but checks `allow` before a waiting popup starts showing:
+    /// Do Not Disturb may have come on while a notification waited. One dropped
+    /// takes none of the time of the next. Already-showing popups are not
+    /// re-checked on every redraw frame.
+    pub fn current_allowed(&mut self, now_ms: u64, mut allow: impl FnMut(&PopupKind) -> bool) -> Option<&PopupKind> {
         while let Some((_, deadline)) = self.showing {
             if now_ms < deadline {
                 break;
             }
+            while self.waiting.front().is_some_and(|(k, _)| !allow(k)) {
+                self.waiting.pop_front();
+            }
             self.showing = self.waiting.pop_front().map(|(k, d)| (k, deadline + d));
         }
+        self.showing()
+    }
+
+    /// The popup that shows, as `current` last left it.
+    pub fn showing(&self) -> Option<&PopupKind> {
         self.showing.as_ref().map(|(k, _)| k)
     }
 
@@ -195,6 +214,10 @@ pub fn popup_content(k: &PopupKind) -> PopupContent {
         PopupKind::Notification { app, title, body, .. } => {
             let (head, line) = notification_lines(app, title, body);
             ('\u{EA8F}', head, line, None)
+        }
+        PopupKind::Rate => {
+            let ask = if crate::store::STORE { tr("Click here to rate it in the Microsoft Store") } else { tr("Click here to give it a star on GitHub") };
+            ('\u{E734}', tr("Do you like GenDock?").into(), ask.into(), None)
         }
         PopupKind::Note { glyph, title, detail } => (*glyph, title.clone(), detail.clone(), None),
     };
@@ -349,6 +372,36 @@ mod tests {
     }
 
     #[test]
+    fn the_rating_question_waits_until_it_can_be_seen_and_stays_long_enough_to_click() {
+        let mut q = PopupQueue::default();
+        q.push(PopupKind::Caps(true), 0, 1000);
+        q.push(PopupKind::Rate, 0, 1000);
+        assert_eq!(q.clear(), [PopupKind::Rate]);
+        q.push(PopupKind::Rate, 0, 1000);
+        assert_eq!(q.current(REMINDER_MS - 1), Some(&PopupKind::Rate));
+        assert_eq!(q.current(REMINDER_MS + 1), None);
+        assert_eq!(PopupKind::Rate.size(), SizeClass::Popup);
+    }
+
+    /// Run alone with NP_SHOTS set: it changes the app's language.
+    #[test]
+    #[ignore = "pictures to look at"]
+    fn picture_the_rating_question_in_every_language() {
+        use crate::i18n::{Lang, set};
+        const H: f32 = 64.0;
+        let rows = Lang::ALL.len() as f32 / 2.0;
+        crate::ui::painter::shot::take("popup-rate", 780, (rows * H) as u32, |p| {
+            for (i, lang) in Lang::ALL.into_iter().enumerate() {
+                set(lang);
+                let r = RectF { x: (i % 2) as f32 * 390.0 + 5.0, y: (i / 2) as f32 * H + 2.0, w: 380.0, h: 60.0 };
+                p.round_rect(r, 28.0, Rgba(0, 0, 0, 0xFF));
+                draw(p, r, &PopupKind::Rate);
+            }
+        });
+        set(Lang::En);
+    }
+
+    #[test]
     fn expired_popup_advances() {
         let mut q = PopupQueue::default();
         q.push(PopupKind::Brightness(50), 0, 1000);
@@ -380,5 +433,51 @@ mod tests {
         q.push(PopupKind::Volume { level: 0.1, muted: false }, 0, 1000);
         q.push(PopupKind::Volume { level: 0.9, muted: false }, 10, 1000);
         assert_eq!(q.current(1001), Some(&PopupKind::Volume { level: 0.9, muted: false }));
+    }
+
+    #[test]
+    fn waiting_notification_is_dropped_when_dnd_turns_on_while_reminders_stay() {
+        let notice = PopupKind::Notification { app: "Mail".into(), title: "Private".into(), body: "Body".into(), aumid: "a.b".into() };
+        let reminder = PopupKind::Reminder { what: "Stand up".into(), when: "10:00".into() };
+        let mut q = PopupQueue::default();
+        q.push(PopupKind::Volume { level: 0.5, muted: false }, 0, 1000);
+        q.push(notice, 100, 1000);
+        q.push(reminder.clone(), 200, 1000);
+
+        let no_notices = |k: &PopupKind| !matches!(k, PopupKind::Notification { .. });
+        // Still showing volume: no check yet.
+        assert_eq!(q.current_allowed(999, no_notices), Some(&PopupKind::Volume { level: 0.5, muted: false }));
+        // Volume expires after DND turned on: waiting notification is dropped,
+        // and the waiting reminder shows right away with its full duration.
+        assert_eq!(q.current_allowed(1000, no_notices), Some(&reminder));
+        assert_eq!(q.deadline(), Some(1000 + REMINDER_MS));
+    }
+
+    #[test]
+    fn waiting_notification_shows_when_dnd_stays_off_and_does_not_recheck_every_frame() {
+        let notice = PopupKind::Notification { app: "Mail".into(), title: "Hello".into(), body: String::new(), aumid: "a.b".into() };
+        let mut q = PopupQueue::default();
+        q.push(PopupKind::Caps(true), 0, 1000);
+        q.push(notice.clone(), 100, 1000);
+
+        let mut checks = 0;
+        assert_eq!(q.current_allowed(1000, |_| { checks += 1; true }), Some(&notice));
+        assert_eq!(checks, 1);
+        assert_eq!(q.deadline(), Some(1000 + LONG_MS));
+        // Redraw frames while showing must not re-query Windows.
+        for t in [1016, 1500, 1000 + LONG_MS - 1] {
+            assert_eq!(q.current_allowed(t, |_| { checks += 1; false }), Some(&notice));
+        }
+        assert_eq!(checks, 1);
+    }
+
+    #[test]
+    fn waiting_notification_alone_leaves_queue_empty_when_suppressed() {
+        let notice = PopupKind::Notification { app: "Mail".into(), title: "Private".into(), body: String::new(), aumid: "a.b".into() };
+        let mut q = PopupQueue::default();
+        q.push(PopupKind::Caps(true), 0, 1000);
+        q.push(notice, 100, 1000);
+        assert_eq!(q.current_allowed(1000, |k| !matches!(k, PopupKind::Notification { .. })), None);
+        assert_eq!(q.deadline(), None);
     }
 }
