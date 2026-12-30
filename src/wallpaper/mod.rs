@@ -225,7 +225,7 @@ fn keep_yours(slots: &[Slot], kept: &Kept) -> std::io::Result<Kept> {
 /// screen shows, and only while Windows says what every screen shows. The
 /// copies of the user's own always stay.
 fn can_go(name: &str, slots: &[Slot], elsewhere: &[String], folder: &Path) -> bool {
-    let known = !slots.is_empty() && slots.iter().all(|s| !s.path.is_empty());
+    let known = !slots.is_empty() && slots.iter().all(|s| !s.screen.is_empty() && !s.path.is_empty());
     let old_list = name == "pictures.json";
     let shown = slots.iter().map(|s| &s.path).chain(elsewhere).any(|p| same_path(Path::new(p), &folder.join(name)));
     old_list || (known && !shown && (sources::id_of_file(name).is_some() || name.ends_with(".part")))
@@ -536,7 +536,9 @@ mod tests {
     #[test]
     fn nothing_is_deleted_while_windows_does_not_say_what_it_shows() {
         // What happened: "no picture" was taken for "this one isn't needed".
-        for slots in [vec![], vec![slot("")], vec![slot(r"D:\a.jpg"), slot("")]] {
+        // Without its screen, a picture is one of maybe several (#374).
+        let one_of_some = Slot { screen: String::new(), path: r"D:\a.jpg".into() };
+        for slots in [vec![], vec![slot("")], vec![slot(r"D:\a.jpg"), slot("")], vec![one_of_some]] {
             assert!(!can_go("wh-ly9qzq-jpg_1920x1080.jpg", &slots, &[], Path::new(FOLDER)));
         }
     }

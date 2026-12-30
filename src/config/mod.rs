@@ -145,8 +145,8 @@ pub struct General {
     pub follow: FollowMode,
     pub fixed_monitor: Option<String>,
     /// The words' language: `system` (Windows' own), or `en`, `pt-BR`,
-    /// `zh-CN`, `es`, `fr`, `de`, `hi`, `ja`, `ko`, `ru`, `vi`, `tr`. Anything else
-    /// follows Windows too.
+    /// `zh-CN`, `zh-TW`, `es`, `fr`, `de`, `hi`, `ja`, `ko`, `ru`, `vi`, `tr`.
+    /// Anything else follows Windows too.
     pub language: String,
     /// Themes that don't choose an accent of their own use Windows' accent
     /// colour, and follow it when it changes. Off: the usual cyan.
@@ -688,14 +688,20 @@ pub struct TaskbarCfg {
     pub apps: BarApps,
     /// Which screens show the tray icons and "^" button (#112).
     pub tray: BarMonitors,
+    /// Less space between the status icons, without smaller icons.
+    pub compact_status_icons: bool,
     /// Unread notifications counted on the app icons.
     pub badges: bool,
     /// Icons grow under the pointer.
     pub zoom: bool,
+    /// The light square behind the icon under the pointer (#322).
+    pub highlight: bool,
     /// How fast it moves.
     pub speed: BarSpeed,
     /// On a dock down a side: start its icons at the top or centre them.
     pub vertical_align: VerticalAlign,
+    /// The Recycle Bin after the apps (#364).
+    pub recycle_bin: bool,
     /// A thin strip at the end that shows the desktop.
     pub desktop: bool,
     /// The short line on that strip; it lights up under the pointer either way.
@@ -729,6 +735,8 @@ pub struct TaskbarCfg {
     pub clock: bool,
     /// The mouse wheel over the dock turns the volume.
     pub wheel_volume: bool,
+    /// The middle button on an app closes its window, and doesn't open another (#403).
+    pub middle_close: bool,
     /// Dock thickness in DIPs (32..=72): its height, or its width on a side edge.
     pub height: f32,
     /// Gap between the dock and the screen edge in DIPs (0..=24).
@@ -743,6 +751,10 @@ pub struct TaskbarCfg {
     pub windows_pins: Option<Vec<String>>,
     /// The tray icons on the dock in the order they were dragged into (#34).
     pub tray_order: Vec<String>,
+    /// Tray icons kept on the dock, or under "^", other than Windows has them
+    /// (#399, `tray::choice_key`).
+    pub tray_shown: Vec<String>,
+    pub tray_hidden: Vec<String>,
     /// Items after the divider, before the Show desktop strip (#70).
     pub status_order: Vec<StatusItem>,
 }
@@ -760,10 +772,13 @@ impl Default for TaskbarCfg {
             hide: BarHide::Maximized,
             apps: BarApps::All,
             tray: BarMonitors::Primary,
+            compact_status_icons: false,
             badges: true,
             zoom: true,
+            highlight: true,
             speed: BarSpeed::Normal,
             vertical_align: VerticalAlign::Centre,
+            recycle_bin: false,
             desktop: false,
             desktop_line: true,
             search: true,
@@ -780,12 +795,15 @@ impl Default for TaskbarCfg {
             width: BarWidth::Fit,
             clock: false,
             wheel_volume: false,
+            middle_close: false,
             height: 48.0,
             gap: 8.0,
             icons: 100.0,
             pinned: None,
             windows_pins: None,
             tray_order: Vec::new(),
+            tray_shown: Vec::new(),
+            tray_hidden: Vec::new(),
             status_order: Vec::new(),
         }
     }
@@ -851,6 +869,49 @@ impl TempUnit {
             TempUnit::Fahrenheit => "fahrenheit",
         }
     }
+}
+
+/// How long screen time is kept. Longer than two weeks only for those who
+/// chose it: the tab is on from the start.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
+pub enum KeepTime {
+    #[default]
+    #[serde(rename = "2 weeks")]
+    TwoWeeks,
+    #[serde(rename = "3 months")]
+    ThreeMonths,
+    #[serde(rename = "1 year")]
+    OneYear,
+    /// This year and all of the one before it.
+    #[serde(rename = "2 years")]
+    TwoYears,
+}
+
+impl KeepTime {
+    pub fn name(self) -> &'static str {
+        match self {
+            KeepTime::TwoWeeks => "2 weeks",
+            KeepTime::ThreeMonths => "3 months",
+            KeepTime::OneYear => "1 year",
+            KeepTime::TwoYears => "2 years",
+        }
+    }
+
+    /// In days, with today.
+    pub const fn days(self) -> i64 {
+        match self {
+            KeepTime::TwoWeeks => 14,
+            KeepTime::ThreeMonths => 92,
+            KeepTime::OneYear => 366,
+            KeepTime::TwoYears => 731,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize, Default)]
+#[serde(default, deny_unknown_fields)]
+pub struct ScreenTimeCfg {
+    pub keep: KeepTime,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Default)]
@@ -938,6 +999,7 @@ pub struct Config {
     pub clipboard: ClipboardCfg,
     pub notifications: NotificationsCfg,
     pub taskmgr: TaskMgrCfg,
+    pub screentime: ScreenTimeCfg,
     pub taskbar: TaskbarCfg,
     pub widgets: WidgetsCfg,
     pub wallpapers: WallpapersCfg,
@@ -962,6 +1024,7 @@ impl Default for Config {
             clipboard: ClipboardCfg::default(),
             notifications: NotificationsCfg::default(),
             taskmgr: TaskMgrCfg::default(),
+            screentime: ScreenTimeCfg::default(),
             taskbar: TaskbarCfg::default(),
             widgets: WidgetsCfg::default(),
             wallpapers: WallpapersCfg::default(),
@@ -1180,6 +1243,17 @@ mod tests {
     }
 
     #[test]
+    fn screen_time_is_kept_for_two_weeks_until_chosen() {
+        assert_eq!(parse("").unwrap().screentime.keep, KeepTime::TwoWeeks);
+        assert_eq!(parse("[screentime]").unwrap().screentime.keep, KeepTime::TwoWeeks);
+        for k in [KeepTime::TwoWeeks, KeepTime::ThreeMonths, KeepTime::OneYear, KeepTime::TwoYears] {
+            assert_eq!(parse(&format!("[screentime]\nkeep = \"{}\"", k.name())).unwrap().screentime.keep, k);
+        }
+        // Never less than the file of the last days holds.
+        assert_eq!(KeepTime::TwoWeeks.days(), crate::screentime::RECENT);
+    }
+
+    #[test]
     fn wifi_popups_are_off_until_chosen() {
         // Waking from sleep drops and finds the network again: two popups.
         assert!(!PopupsCfg::default().wifi);
@@ -1202,6 +1276,12 @@ clock = true
         assert!(parse("[music]
 tint = true
 ").unwrap().music.tint);
+    }
+
+    #[test]
+    fn the_recycle_bin_is_on_the_dock_only_when_asked_for() {
+        assert!(!TaskbarCfg::default().recycle_bin);
+        assert!(parse("[taskbar]\nrecycle_bin = true").unwrap().taskbar.recycle_bin);
     }
 
     #[test]
@@ -1245,6 +1325,8 @@ speed = \"quick\"
         assert!(d.taskbar.desktop_line, "Show desktop keeps its line");
         assert!(!d.taskbar.under, "maximised windows stop beside a dock that stays");
         assert!(!d.taskbar.wheel_volume, "the wheel over the dock does nothing");
+        assert!(!d.taskbar.middle_close, "the middle button opens another window");
+        assert!(parse("[taskbar]\nmiddle_close = true").unwrap().taskbar.middle_close);
         assert!(!d.island.music_line, "music shows on the closed island");
         let c = parse("[taskbar]\ndesktop_line = false\nunder = true\nwheel_volume = true\n[island]\nmusic_line = true").unwrap();
         assert!(!c.taskbar.desktop_line && c.taskbar.under && c.taskbar.wheel_volume && c.island.music_line);
@@ -1274,6 +1356,13 @@ speed = \"quick\"
     fn taskbar_vertical_align_defaults_to_centre_and_parses_top() {
         assert_eq!(parse("").unwrap().taskbar.vertical_align, VerticalAlign::Centre);
         assert_eq!(parse("[taskbar]\nvertical_align = \"top\"\n").unwrap().taskbar.vertical_align, VerticalAlign::Top);
+    }
+
+    #[test]
+    fn compact_status_icons_are_off_until_enabled() {
+        assert!(!parse("").unwrap().taskbar.compact_status_icons);
+        assert!(!parse("[taskbar]\ncompact_status_icons = false").unwrap().taskbar.compact_status_icons);
+        assert!(parse("[taskbar]\ncompact_status_icons = true").unwrap().taskbar.compact_status_icons);
     }
 
     #[test]

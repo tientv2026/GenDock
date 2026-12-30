@@ -27,6 +27,8 @@ const GAP: f32 = 8.0;
 /// the drives, and the rest for the timer's compact list.
 const WEATHER_SHARE: f32 = 0.50;
 const DRIVES_SHARE: f32 = 0.31;
+/// Between a drive's name and its free space, at least.
+const WORDS_APART: f32 = 8.0;
 /// Never narrower than this, so its list and ring still fit.
 const TIMER_MIN_W: f32 = 96.0;
 /// The timer's name above its list of minutes.
@@ -105,6 +107,17 @@ fn faint(c: Rgba, a: u8) -> Rgba {
 
 fn style(size: f32, weight: u16, color: Rgba) -> TextStyle {
     TextStyle { size, weight, color, ..TextStyle::default() }
+}
+
+/// A drive's name and free space, in the longest words that fit side by side:
+/// some languages need more room than English (#344).
+fn drive_words(d: &Drive, wide: bool, fits: impl Fn(&str, &str) -> bool) -> (String, String) {
+    if !wide {
+        return (d.letter.to_string(), d.free.clone());
+    }
+    let (short, free) = (format!("{}:", d.letter), trf("{} free", &[&d.free]));
+    let ways = [(trf("Drive {}", &[&d.letter]), free.clone()), (short.clone(), free)];
+    ways.into_iter().find(|(name, free)| fits(name, free)).unwrap_or((short, d.free.clone()))
 }
 
 fn button(p: &mut Painter, r: RectF, a: WidgetAction, hits: &mut Vec<HitRegion>) {
@@ -301,9 +314,9 @@ impl WidgetsPanel {
             let side = if wide { CARD_SIDE } else { CARD_SIDE_NARROW };
             let top = card.y + (card.h - LINE_H) / 2.0;
             let line = RectF { x: card.x + side, y: top, w: card.w - 2.0 * side, h: 16.0 };
-            let name = if wide { trf("Drive {}", &[&d.letter]) } else { d.letter.to_string() };
-            let free = if wide { trf("{} free", &[&d.free]) } else { d.free.clone() };
-            p.text(&name, line, &style(11.5, 400, theme.text));
+            let left = style(11.5, 400, theme.text);
+            let (name, free) = drive_words(d, wide, |name, free| p.text_width(name, &left) + WORDS_APART + p.text_width(free, &right) <= line.w);
+            p.text(&name, line, &left);
             p.text(&free, line, &right);
             p.progress(RectF { y: top + LINE_H - 6.0, h: 4.0, ..line }, d.value, theme.accent);
         }
@@ -490,6 +503,11 @@ impl Panel for WidgetsPanel {
         Some(TICK_MS)
     }
 
+    /// Only while the place is edited: else the same click begins that.
+    fn field(&mut self) -> Option<&mut Field> {
+        self.editing.then_some(&mut self.field)
+    }
+
     fn on_char(&mut self, c: char, ctx: &mut Ctx) -> bool {
         if !self.field.active() {
             return false;
@@ -507,7 +525,7 @@ impl Panel for WidgetsPanel {
                 }
             }
             '\u{1b}' => self.stop_editing(),
-            c => self.field.type_char(c),
+            c => self.field.on_char(c, ctx.hwnd),
         }
         true
     }
@@ -601,6 +619,17 @@ mod tests {
         assert!(rows.iter().enumerate().all(|(n, (i, r))| n == *i && r.y + r.h <= 202.0 - PAD + 0.01));
         // Even the shortest island offers more than one.
         assert!(place_rows(7, RectF { x: 0.0, y: 0.0, w: 220.0, h: 110.0 }).len() >= 3);
+    }
+
+    #[test]
+    fn a_drives_words_get_shorter_until_they_fit_side_by_side() {
+        let d = Drive { letter: 'C', free: "137 GB".into(), value: 0.7 };
+        let words = |wide, most: usize| drive_words(&d, wide, |a, b| a.chars().count() + b.chars().count() <= most);
+        let of = |a: &str, b: &str| (a.to_string(), b.to_string());
+        assert_eq!(words(true, 100), of("Drive C", "137 GB free"));
+        assert_eq!(words(true, 14), of("C:", "137 GB free"));
+        assert_eq!(words(true, 5), of("C:", "137 GB"));
+        assert_eq!(words(false, 100), of("C", "137 GB"));
     }
 
     #[test]

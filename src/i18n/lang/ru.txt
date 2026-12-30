@@ -48,9 +48,14 @@ Bottom	Снизу
 Brightness	Яркость
 Built-in screen	Встроенный экран
 Click	Клик
+Click here to give it a star on GitHub	Нажмите здесь, чтобы поставить звезду на GitHub
+Click here to rate it in the Microsoft Store	Нажмите здесь, чтобы оценить в Microsoft Store
 Ctrl+Shift+Space	Ctrl+Shift+Пробел
+Cut	Вырезать
 Device Manager	Диспетчер устройств
 Disk Management	Управление дисками
+Do you like GenDock?	Вам нравится GenDock?
+Empty Recycle Bin	Очистить корзину
 Environment variables	Переменные среды
 Group Policy	Групповая политика
 Hover	Наведение
@@ -59,9 +64,12 @@ Network connections	Сетевые подключения
 Open island	Открыть остров
 Open island key	Клавиша открытия острова
 Opens or closes the island from any app	Открывает или закрывает остров из любого приложения
+Opens with a click; drop files on it to delete them	Открывается щелчком; перетащите на неё файлы, чтобы удалить их
+Paste	Вставить
 Point at the closed island, or click it	Наведите курсор на закрытый остров или нажмите на него
 Power plans	Схемы электропитания
 Programs and Features	Программы и компоненты
+Recycle Bin	Корзина
 Screen {}	Экран {}
 Brightness can't be changed on this screen	Яркость этого экрана нельзя изменить
 Busy	Занят
@@ -264,6 +272,7 @@ Microphone in use	Микрофон используется
 Microphone is muted	Микрофон выключен
 Microphone mute	Отключение микрофона
 Microphone on the dock	Микрофон в доке
+Middle-click closes an app	Щелчок средней кнопкой закрывает приложение
 Minimal	Минимализм
 Mirror Windows notifications in the island	Дублировать уведомления Windows на острове
 Mobile hotspot	Мобильный хот-спот
@@ -436,6 +445,7 @@ Search on the dock	Поиск в доке
 Search the web for “{}”	Искать «{}» в Интернете
 Second screen only	Только второй экран
 Secured	Защищено
+Select all	Выделить всё
 Set up	Настроить
 Setting up	Настройка
 Settings	Параметры
@@ -721,6 +731,7 @@ Click to add	Нажмите, чтобы добавить
 It is in the AI tab already.	Этот ассистент уже на вкладке ИИ.
 Looking for apps on this PC…	Поиск приложений на этом ПК…
 No AI apps found on this PC.	ИИ-приложения на этом ПК не найдены.
+The AI apps on this PC are all in the AI tab.	Все ИИ-приложения на этом ПК уже на вкладке ИИ.
 Nothing to do	Задач нет
 Or copy a website's link or a program's path, then press Paste link.	Или скопируйте ссылку на сайт или путь к программе и нажмите «Вставить ссылку».
 Other screen	Другой экран
@@ -736,6 +747,7 @@ Pop up when Windows' banners are off	Показывать уведомления
 Turn off an app's banners in Windows to see it only here	Отключите баннеры приложения в Windows, чтобы видеть уведомления только на острове
 Support GenDock	Поддержать GenDock
 Start on the dock	«Пуск» на доке
+Off: it opens a new window, as on Windows' taskbar	Выкл.: он открывает новое окно, как на панели задач Windows
 Off: the Windows key still opens Start	Выкл.: клавиша Windows по-прежнему открывает «Пуск»
 Todo	Задачи
 {} done	Выполнено: {}
@@ -747,6 +759,10 @@ Bluetooth devices disconnecting	Отключение устройств Bluetoot
 Frequent	Частые
 Pinned	Закреплённые
 Tray icons	Значки в трее
+Icons by the clock	Значки рядом с часами
+Ticked ones stay on the dock, the others go under ^	Отмеченные остаются в доке, остальные скрыты под ^
+No app has an icon there now.	Сейчас там нет значков приложений.
+Turn on GenDock's taskbar to choose them here.	Включите панель задач GenDock, чтобы выбрать их здесь.
 Hidden	Скрыт
 Centred	По центру
 From the top	Сверху
@@ -770,6 +786,25 @@ This replaces your settings, notes, tasks and reminders.	Это заменит �
 The backup couldn't be saved.	Не удалось сохранить резервную копию.
 This is no GenDock backup, or it is damaged.	Это не резервная копия GenDock, или она повреждена.
 The backup couldn't be restored. Nothing was changed.	Не удалось восстановить резервную копию. Ничего не изменено.
+What's new	Что нового
+Everything that changed in each version	Всё, что изменилось в каждой версии
+Back	Назад
+Light under the pointer	Подсветка под указателем
+The light square behind the icon you point at	Светлый квадрат за значком, на который вы указываете
+Do not disturb	Не беспокоить
+Month	Месяц
+Year	Год
+{}% less	на {}% меньше
+{}% more	на {}% больше
+Same as before	Как раньше
+Keep screen time	Хранить экранное время
+Older days go at the next start or the next day	Старое удаляется при запуске или с новым днём
+2 weeks	2 недели
+3 months	3 месяца
+1 year	1 год
+2 years	2 года
+Compact status icons	Компактные значки состояния
+Less space between the status icons, without smaller icons	Меньше места между значками состояния без уменьшения их размера
 
 # GenDock
 Every year on {} of the lunar calendar	Каждый год {} по лунному календарю

@@ -146,18 +146,81 @@ pub fn launch_in_background(work: impl FnOnce() + Send + 'static) -> bool {
     }
 }
 
-/// Goes to the open window of the app a notification came from, or opens the
-/// app when it has none: started again, some ask to sign in anew (#284).
+/// How long an app gets to show its window after a click on its tray icon.
+const TRAY_WAIT: std::time::Duration = std::time::Duration::from_millis(2000);
+const TRAY_STEP: std::time::Duration = std::time::Duration::from_millis(100);
+
+/// The program whose tray icon opens an app without a window. An app from
+/// the Store goes to its running copy by itself, and a host such as python
+/// runs more than one app.
+fn tray_program<'a>(id: &str, keys: &'a PinKeys) -> Option<&'a str> {
+    let exe = keys.exe.as_deref().filter(|_| !id.contains('!'))?;
+    exe_file_name(exe).filter(|n| !is_generic_host_exe(n)).map(|_| exe)
+}
+
+/// The program an app names by its file alone, as media players do
+/// ("Spotify.exe"), among those running (#343).
+fn named_by_file(id: &str, all: &[(u32, u32, String)], path: impl Fn(u32) -> Option<String>) -> Option<String> {
+    if !id.to_ascii_lowercase().ends_with(".exe") || id.contains('\\') || is_generic_host_exe(id) {
+        return None;
+    }
+    all.iter().filter(|(.., name)| name.eq_ignore_ascii_case(id)).find_map(|(pid, ..)| path(*pid))
+}
+
+/// Goes to the open window of an app: the one a notification came from, or
+/// the one that plays the music. Without a window its icon by the clock is
+/// clicked, as the user would, and only an app that isn't there either is
+/// opened: started again, some ask to sign in anew (#284). On the UI thread,
+/// where the icons are.
 pub fn go_to(id: &str, name: &str) {
     // Any program can name itself anything: an unsound id opens nothing.
     if !pins::valid_app_id(id) {
         return;
     }
     let (id, name) = (id.to_string(), name.to_string());
-    launch_in_background(move || match windows_of(&winwatch::enum_tasks(), &app_keys(&id), &name).first() {
-        Some(w) => winwatch::activate(w.hwnd),
-        None if !pins::launch_app(&id) => log::debug("a notification's app failed to open"),
-        None => {}
+    let icons = crate::taskbar::tray_apps();
+    launch_in_background(move || {
+        let mut keys = app_keys(&id);
+        let by_file = keys.exe.is_none().then(|| named_by_file(&id, &crate::tools::office::processes(), crate::taskmgr::sys::exe_path)).flatten();
+        keys.exe = keys.exe.or_else(|| by_file.clone());
+        let open = || windows_of(&winwatch::enum_tasks(), &keys, &name).first().map(|w| w.hwnd);
+        if let Some(h) = open() {
+            return winwatch::activate(h);
+        }
+        if let Some(exe) = tray_program(&id, &keys) {
+            // Some open on one click, some on two. Anything of the app's in
+            // front (a menu, a small window) is its answer: a second click
+            // would close it again.
+            let answered = || winwatch::foreground().and_then(winwatch::program_of).is_some_and(|p| crate::taskbar::same_program(&p, exe));
+            for double in [false, true] {
+                if !icons.click(exe, double) {
+                    // Not there after all, or gone after the first click.
+                    if double {
+                        return;
+                    }
+                    break;
+                }
+                let since = std::time::Instant::now();
+                while since.elapsed() < TRAY_WAIT {
+                    std::thread::sleep(TRAY_STEP);
+                    if let Some(h) = open() {
+                        return winwatch::activate(h);
+                    }
+                    if answered() {
+                        return;
+                    }
+                }
+                if double {
+                    // It runs: started again it would ask to sign in anew.
+                    return log::debug("an app didn't answer the clicks on its icon");
+                }
+            }
+        }
+        // One known only by its running program's file is opened by that.
+        let opened = pins::launch_app(&id) || by_file.as_deref().is_some_and(pins::launch);
+        if !opened {
+            log::debug("an app failed to open");
+        }
     });
 }
 
@@ -167,6 +230,31 @@ mod tests {
 
     fn first(windows: &[TaskWindow], keys: &PinKeys, name: &str) -> Option<isize> {
         windows_of(windows, keys, name).first().map(|w| w.hwnd)
+    }
+
+    #[test]
+    fn only_a_desktop_app_of_its_own_is_gone_to_by_its_tray_icon() {
+        let keys = |exe: Option<&str>| PinKeys { aumid: None, exe: exe.map(String::from) };
+        let qq = keys(Some(r"C:\Program Files\Tencent\QQNT\QQ.exe"));
+        assert_eq!(tray_program("QQ", &qq), qq.exe.as_deref());
+        assert_eq!(tray_program("Tencent.QQ_abc!App", &qq), None, "from the Store");
+        assert_eq!(tray_program("Tool", &keys(Some(r"C:\Python\pythonw.exe"))), None);
+        assert_eq!(tray_program("Tool", &keys(None)), None);
+    }
+
+    #[test]
+    fn a_player_named_by_its_file_is_found_among_the_running_programs() {
+        let all = [(4, 0, "System".to_string()), (8, 4, "spotify.exe".into()), (9, 8, "Spotify.exe".into()), (12, 4, "python.exe".into())];
+        let path = |pid: u32| (pid != 8).then(|| format!(r"C:\Apps\{pid}\Spotify.exe"));
+        let found = named_by_file("Spotify.exe", &all, path);
+        assert_eq!(found.as_deref(), Some(r"C:\Apps\9\Spotify.exe"), "the first whose path Windows tells");
+        for id in ["Spotify", "AIMP.exe", "python.exe", r"C:\Apps\Spotify.exe"] {
+            assert_eq!(named_by_file(id, &all, path), None, "{id}");
+        }
+        // Its window names itself otherwise than its music does.
+        let window = TaskWindow { aumid: Some("Spotify".into()), title: "A song".into(), ..win(7, r"C:\Apps\9\Spotify.exe") };
+        let keys = PinKeys { aumid: Some("Spotify.exe".into()), exe: found };
+        assert_eq!(first(&[window], &keys, "Spotify"), Some(7));
     }
 
     fn win(hwnd: isize, exe: &str) -> TaskWindow {

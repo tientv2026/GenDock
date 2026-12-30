@@ -4,7 +4,8 @@
 //! written straight into config.toml, which the island already watches, so
 //! it applies live.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
+use std::collections::VecDeque;
 use std::ops::Range;
 use std::time::{Duration, Instant};
 
@@ -21,14 +22,14 @@ use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::WinRT::Composition::ICompositorDesktopInterop;
 use windows::Win32::UI::Controls::MARGINS;
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
-use windows::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent};
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetCapture, ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent};
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
     CS_HREDRAW, CS_VREDRAW, KillTimer, SetTimer, WM_TIMER, HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOMOVE, SWP_NOSIZE, CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DestroyWindow, GWLP_USERDATA, GetClientRect,
-    GetSystemMetrics, GetWindowLongPtrW, HICON, IDC_ARROW, IMAGE_ICON, IsIconic, LR_DEFAULTCOLOR, LoadCursorW, LoadIconW, LoadImageW, MINMAXINFO,
+    GetSystemMetrics, GetWindowLongPtrW, HICON, IDC_ARROW, PostMessageW, IMAGE_ICON, IsIconic, LR_DEFAULTCOLOR, LoadCursorW, LoadIconW, LoadImageW, MINMAXINFO,
     SM_CXSMICON, SM_CYSMICON, RegisterClassExW, SW_RESTORE, SW_SHOWNORMAL,
     SWP_NOACTIVATE, SWP_NOZORDER, SetForegroundWindow, SetWindowLongPtrW, SetWindowPos, SetWindowTextW, ShowWindow, WM_ACTIVATE, WM_CAPTURECHANGED,
-    WM_CLOSE, WM_DPICHANGED, WM_GETMINMAXINFO, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCDESTROY,
+    WM_APP, WM_CLOSE, WM_DPICHANGED, WM_GETMINMAXINFO, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCDESTROY,
     WM_SIZE, WNDCLASSEXW, WS_EX_NOREDIRECTIONBITMAP, WS_OVERLAPPEDWINDOW,
 };
 use windows::core::{BOOL, HSTRING, Interface, PCWSTR, Result, w};
@@ -37,8 +38,11 @@ use super::apps::{self, AppsHit};
 use super::calendars::{self, CalHit, PROVIDERS};
 use super::edit::{SaveError, toml_array, toml_string};
 use crate::calendar::feeds::{self, Check};
+use super::notes::{self, Release};
+use super::notes_view::{self, NotesHit};
+use super::tray::{self, TrayApp, TrayHit};
 use super::model::{Control, Page, Row, cards, chosen_language, languages, needs, pages, slider_toml, slider_value, toggle_panel};
-use super::widgets::{self, INSET, Look, Pointer, R_CARD, R_CONTROL, WHITE, faint, lit};
+use super::widgets::{self, INSET, Look, Pointer, R_CARD, R_CONTROL, WHITE, faint, ink, lit};
 use crate::backup;
 use crate::config::{self, Config, Rgba, Theme};
 use crate::i18n::{tr, trf};
@@ -93,7 +97,24 @@ const MK_LBUTTON: usize = 0x0001;
 thread_local! {
     /// The open window, so the tray brings it forward instead of opening a second.
     static OPEN: Cell<isize> = const { Cell::new(0) };
+    /// True while `Win::handle` runs. Windows calls the window again from
+    /// inside it (SetWindowPos, ReleaseCapture), and a second `&mut Win` then
+    /// would alias the first (GHSA-rfh6-5x47-2vq6).
+    static BUSY: Cell<bool> = const { Cell::new(false) };
+    /// Messages that came while busy, handled as soon as it is done.
+    static LATER: RefCell<VecDeque<(u32, WPARAM, LPARAM)>> = const { RefCell::new(VecDeque::new()) };
+    /// The window's state when it was destroyed while busy: freed once
+    /// `handle` has returned.
+    static DOOMED: Cell<*mut Win> = const { Cell::new(std::ptr::null_mut()) };
 }
+
+/// What `refresh` and `reread` ask for, as messages so they wait their turn.
+const WM_REDRAW_NOW: u32 = WM_APP + 1;
+const WM_REREAD_NOW: u32 = WM_APP + 2;
+/// The icons by the clock, or what is known of them, may have changed.
+const WM_TRAY_NOW: u32 = WM_APP + 3;
+/// Enough for a resize's nested messages; anything past it is dropped.
+const MAX_LATER: usize = 64;
 
 #[derive(Clone, Debug)]
 enum Hit {
@@ -118,8 +139,14 @@ enum Hit {
     Support,
     CheckUpdate,
     InstallUpdate,
+    /// Open What's new, on the newest version.
+    WhatsNew,
+    Notes(NotesHit),
+    /// From What's new back to Data & about.
+    NotesBack,
     Cal(CalHit),
     Apps(AppsHit),
+    Tray(TrayHit),
 }
 
 /// Looks again while a calendar link is being checked.
@@ -147,6 +174,8 @@ struct Win {
     /// Windows will say when the mouse leaves.
     tracking: bool,
     scale: f32,
+    /// The title bar and Mica are light.
+    light: bool,
 }
 
 /// What the window shows, and everything needed to draw it.
@@ -169,6 +198,14 @@ struct View {
     size: (f32, f32),
     /// The switch flipped last: its table, key, the side it went to, and when.
     flip: Option<(&'static str, &'static str, bool, Instant)>,
+    /// What's new is open, on this version (its place in `releases`).
+    notes: Option<usize>,
+    /// The versions' notes, read while What's new is open.
+    releases: Vec<Release>,
+    /// How tall What's new was drawn, for its scrolling.
+    notes_h: Cell<f32>,
+    /// The icons by the clock, as last looked at.
+    tray: Vec<TrayApp>,
 }
 
 /// Opens the Settings window, or brings it forward if it is already open.
@@ -191,17 +228,23 @@ pub fn open(dev: &RenderDevice) {
 
 /// Something it shows has changed elsewhere.
 pub fn refresh() {
-    if let Some(w) = state(HWND(OPEN.get() as *mut _)) {
-        w.redraw();
-    }
+    tell(WM_REDRAW_NOW);
 }
 
 /// The settings themselves mean something else now.
 pub fn reread() {
-    if let Some(w) = state(HWND(OPEN.get() as *mut _)) {
-        w.view.cfg = read_config();
-        w.retitle();
-        w.redraw();
+    tell(WM_REREAD_NOW);
+}
+
+/// The icons by the clock may be others now.
+pub fn tray_changed() {
+    tell(WM_TRAY_NOW);
+}
+
+fn tell(msg: u32) {
+    let open = OPEN.get();
+    if open != 0 {
+        let _ = run(HWND(open as *mut _), msg, WPARAM(0), LPARAM(0));
     }
 }
 
@@ -239,15 +282,13 @@ fn create(dev: &RenderDevice) -> Result<()> {
         )?;
         let scale = GetDpiForWindow(hwnd) as f32 / 96.0;
         let _ = SetWindowPos(hwnd, None, 0, 0, (START_W * scale) as i32, (START_H * scale) as i32, SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOMOVE);
-        glass(hwnd);
+        glass(hwnd, false);
         let win = Win::new(hwnd, dev.clone(), scale)?;
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, Box::into_raw(Box::new(win)) as isize);
         OPEN.with(|o| o.set(hwnd.0 as isize));
         let _ = ShowWindow(hwnd, SW_SHOWNORMAL);
         raise(hwnd);
-        if let Some(w) = state(hwnd) {
-            w.layout();
-        }
+        let _ = run(hwnd, WM_SIZE, WPARAM(0), LPARAM(0));
     }
     Ok(())
 }
@@ -269,11 +310,14 @@ const CAPTION_TEXT: u32 = 0xFFFF_FFFF;
 
 /// The window's colour where Windows shows no Mica (transparency off).
 const SOLID: Rgba = Rgba(0x20, 0x20, 0x20, 0xFF);
+const SOLID_LIGHT: Rgba = Rgba(0xF3, 0xF3, 0xF3, 0xFF);
+/// `TROUBLE` on a light window.
+const TROUBLE_LIGHT: Rgba = Rgba(0xC4, 0x2B, 0x1C, 0xFF);
 
-/// Dark title bar and Windows 11's Mica behind the whole window.
-pub fn glass(hwnd: HWND) {
+/// Dark or light title bar and Windows 11's Mica behind the whole window.
+pub fn glass(hwnd: HWND, light: bool) {
     unsafe {
-        let dark = BOOL(1);
+        let dark = BOOL::from(!light);
         let _ = DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, (&dark as *const BOOL).cast(), size_of::<BOOL>() as u32);
         // Older Windows 11 builds ignore these and keep the dark title bar.
         for (attr, color) in [(DWMWA_CAPTION_COLOR, CAPTION), (DWMWA_TEXT_COLOR, CAPTION_TEXT)] {
@@ -293,7 +337,8 @@ pub fn glass(hwnd: HWND) {
 fn state(hwnd: HWND) -> Option<&'static mut Win> {
     let p = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } as *mut Win;
     // SAFETY: set from Box::into_raw in `create`, cleared in WM_NCDESTROY; only
-    // this window's procedure (one UI thread) touches it.
+    // `run` calls this, on the one UI thread, and `BUSY` keeps it to one
+    // `&mut Win` at a time.
     unsafe { p.as_mut() }
 }
 
@@ -301,7 +346,11 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
     if msg == WM_NCDESTROY {
         let p = unsafe { SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0) } as *mut Win;
         if !p.is_null() {
-            drop(unsafe { Box::from_raw(p) });
+            if BUSY.get() {
+                DOOMED.set(p);
+            } else {
+                drop(unsafe { Box::from_raw(p) });
+            }
         }
         OPEN.with(|o| o.set(0));
         return unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) };
@@ -313,10 +362,48 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
         info.ptMinTrackSize.y = (MIN_H * scale) as i32;
         return LRESULT(0);
     }
-    match state(hwnd) {
-        Some(w) => w.handle(msg, wparam, lparam).unwrap_or_else(|| unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }),
-        None => unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) },
+    if msg == WM_CLOSE {
+        // Outside `handle`: destroying frees the `Win` it would be using.
+        unsafe {
+            let _ = DestroyWindow(hwnd);
+        }
+        return LRESULT(0);
     }
+    run(hwnd, msg, wparam, lparam).unwrap_or_else(|| unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) })
+}
+
+/// Hands one message to the window, or keeps it for later when the window is
+/// in the middle of another; `None` leaves it to Windows.
+fn run(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> Option<LRESULT> {
+    if BUSY.get() {
+        // Only what `handle` does something with; Windows does the rest now.
+        // (WM_DPICHANGED's lparam points at a RECT that is gone by then.)
+        if matches!(msg, WM_SIZE | WM_CAPTURECHANGED | WM_ACTIVATE | WM_TIMER | WM_REDRAW_NOW | WM_REREAD_NOW | WM_TRAY_NOW) {
+            LATER.with_borrow_mut(|q| q.push_back((msg, wparam, lparam)));
+        }
+        return None;
+    }
+    BUSY.set(true);
+    let answer = state(hwnd).and_then(|w| w.handle(msg, wparam, lparam));
+    for _ in 0..MAX_LATER {
+        let Some((m, w, l)) = LATER.with_borrow_mut(|q| q.pop_front()) else { break };
+        // Losing the mouse is old news once a new drag has taken it again.
+        if m == WM_CAPTURECHANGED && unsafe { GetCapture() } == hwnd {
+            continue;
+        }
+        if let Some(win) = state(hwnd) {
+            let _ = win.handle(m, w, l);
+        }
+    }
+    LATER.with_borrow_mut(|q| q.clear());
+    BUSY.set(false);
+    let doomed = DOOMED.replace(std::ptr::null_mut());
+    if !doomed.is_null() {
+        // SAFETY: from Box::into_raw in `create`, taken out of the window in
+        // WM_NCDESTROY, and no `&mut Win` is left now.
+        drop(unsafe { Box::from_raw(doomed) });
+    }
+    answer
 }
 
 impl Win {
@@ -344,11 +431,12 @@ impl Win {
             content,
             surface,
             text: TextCache::default(),
-            view: View { pages: pages(), page: 0, cfg: read_config(), scroll: 0.0, drag: None, provider: 0, apps_said: None, unsaved: None, ptr: Pointer::default(), size: (0.0, 0.0), flip: None },
+            view: View { pages: pages(), page: 0, cfg: read_config(), scroll: 0.0, drag: None, provider: 0, apps_said: None, unsaved: None, ptr: Pointer::default(), size: (0.0, 0.0), flip: None, notes: None, releases: Vec::new(), notes_h: Cell::new(0.0), tray: Vec::new() },
             hits: Vec::new(),
             finger: None,
             tracking: false,
             scale,
+            light: false,
         })
     }
 
@@ -467,9 +555,18 @@ impl Win {
                 }
                 self.redraw();
             }
-            WM_CLOSE => unsafe {
-                let _ = DestroyWindow(self.hwnd);
-            },
+            WM_REDRAW_NOW => self.redraw(),
+            WM_TRAY_NOW => {
+                if self.look_at_tray() {
+                    self.view.clamp_scroll();
+                    self.redraw();
+                }
+            }
+            WM_REREAD_NOW => {
+                self.view.cfg = read_config();
+                self.retitle();
+                self.redraw();
+            }
             _ => return None,
         }
         Some(LRESULT(0))
@@ -478,7 +575,9 @@ impl Win {
     fn dip(&self, lparam: LPARAM) -> (f32, f32) {
         let x = (lparam.0 & 0xFFFF) as i16 as f32;
         let y = ((lparam.0 >> 16) & 0xFFFF) as i16 as f32;
-        (x / self.scale, y / self.scale)
+        let x = x / self.scale;
+        // Mirrored as the drawing is.
+        (if crate::i18n::rtl() { self.view.size.0 - x } else { x }, y / self.scale)
     }
 
     /// The mouse moved: redraws only when it is over something else now.
@@ -548,8 +647,16 @@ impl Win {
     }
 
     fn redraw(&mut self) {
-        let accent = self.view.cfg.active_theme().accent;
-        let theme = Theme { text: WHITE, subtext: faint(0x9E), accent: Rgba(accent.0, accent.1, accent.2, 0xFF), ..Theme::default() };
+        // A theme with dark words is a light one, and the window follows it.
+        let active = self.view.cfg.active_theme();
+        let accent = active.accent;
+        let light = is_light_theme(active);
+        if light != self.light {
+            self.light = light;
+            glass(self.hwnd, light);
+        }
+        widgets::set_light(light);
+        let theme = Theme { text: ink(), subtext: faint(0x9E), accent: widgets::window_accent(accent), ..Theme::default() };
         let mut hits = Vec::new();
         let surface = self.surface.clone();
         let dwrite = self.dev.dwrite.clone();
@@ -560,6 +667,8 @@ impl Win {
         if let Err(e) = res {
             log::debug(&format!("settings draw failed: {e}"));
         }
+        // The setup's window shares the controls and is always dark.
+        widgets::set_light(false);
         self.hits = hits;
     }
 
@@ -574,9 +683,12 @@ impl Win {
         };
         match hit {
             Hit::Nav(i) => {
+                self.view.close_notes();
                 self.view.page = i;
                 self.view.scroll = 0.0;
                 self.view.apps_said = None;
+                self.view.tray.clear();
+                self.look_at_tray();
                 if self.view.pages[i].rows.iter().any(|r| matches!(r.control, Control::AiAdd)) {
                     // What was installed since is found too.
                     apps::look_again();
@@ -628,6 +740,16 @@ impl Win {
                 }
             }
             Hit::ForgetBackup => backup::forget(),
+            Hit::WhatsNew => {
+                self.view.releases = notes::releases();
+                self.view.notes = Some(0);
+                self.view.scroll = 0.0;
+            }
+            Hit::Notes(NotesHit::Version(i)) => {
+                self.view.notes = Some(i);
+                self.view.scroll = 0.0;
+            }
+            Hit::NotesBack => self.view.close_notes(),
             Hit::Project => shell_open(crate::update::PAGE),
             Hit::Support => shell_open(crate::update::SPONSOR),
             Hit::CheckUpdate => crate::update::check_now(),
@@ -642,6 +764,10 @@ impl Win {
             }
             Hit::Cal(h) => self.on_calendar(h),
             Hit::Apps(h) => self.on_apps(h),
+            Hit::Tray(h) => {
+                let (shown, hidden) = h.lists(&self.view.cfg.taskbar);
+                self.write_all("taskbar", &[("tray_shown", &toml_array(&shown)), ("tray_hidden", &toml_array(&hidden))]);
+            }
         }
         self.redraw();
     }
@@ -718,6 +844,20 @@ impl Win {
     }
 
     /// Sets one key in config.toml (the island reloads it by itself).
+    /// Looks at the icons by the clock again, on the page that lists them;
+    /// whether the list has changed.
+    fn look_at_tray(&mut self) -> bool {
+        let v = &mut self.view;
+        if !v.pages[v.page].rows.iter().any(|r| matches!(r.control, Control::TrayIcons)) {
+            return false;
+        }
+        let hwnd = self.hwnd.0 as isize;
+        let named = move || unsafe {
+            let _ = PostMessageW(Some(HWND(hwnd as *mut _)), WM_TRAY_NOW, WPARAM(0), LPARAM(0));
+        };
+        tray::look(&mut v.tray, &self.dev, self.scale, !self.light, named)
+    }
+
     fn write(&mut self, table: &str, key: &str, value: &str) {
         self.write_all(table, &[(key, value)]);
     }
@@ -751,11 +891,49 @@ impl View {
     /// The whole window; `backdrop` when Windows paints no glass behind it.
     fn draw(&self, p: &mut Painter, backdrop: bool, hits: &mut Vec<(RectF, Hit)>) {
         let (w, h) = self.size;
+        if crate::i18n::rtl() {
+            p.mirror(w);
+        }
         if backdrop {
-            p.round_rect(RectF { x: 0.0, y: 0.0, w, h }, 0.0, SOLID);
+            p.round_rect(RectF { x: 0.0, y: 0.0, w, h }, 0.0, if widgets::is_light() { SOLID_LIGHT } else { SOLID });
         }
         self.draw_sidebar(p, h, hits);
-        self.draw_page(p, RectF { x: SIDEBAR_W, y: 0.0, w: w - SIDEBAR_W, h }, hits);
+        let area = RectF { x: SIDEBAR_W, y: 0.0, w: w - SIDEBAR_W, h };
+        match self.notes {
+            Some(shown) => self.draw_notes(p, area, shown, hits),
+            None => self.draw_page(p, area, hits),
+        }
+    }
+
+    /// What's new: its title and Back, then the versions and one's notes.
+    fn draw_notes(&self, p: &mut Painter, area: RectF, shown: usize, hits: &mut Vec<(RectF, Hit)>) {
+        let (x, w) = (area.x + PAD, self.content_w());
+        let title = TextStyle { size: 28.0, weight: 600, color: ink(), ..TextStyle::default() };
+        p.text(tr("What's new"), RectF { x, y: TITLE_Y, w, h: 38.0 }, &title);
+        let sub = TextStyle { size: 13.0, color: faint(0xA8), ..TextStyle::default() };
+        p.text(tr("Everything that changed in each version"), RectF { x, y: SUBTITLE_Y, w, h: 20.0 }, &sub);
+        let back = tr("Back");
+        let b = widgets::button(p, &self.ptr, x + w - widgets::button_w(p, back), TITLE_Y + 4.0, back);
+        hits.push((b, Hit::NotesBack));
+        let view = RectF { x: area.x, y: TOP, w: area.w, h: area.h - TOP };
+        if self.scroll > 0.0 {
+            widgets::hairline(p, area.x, TOP - 1.0, area.w);
+        }
+        p.push_clip(view);
+        let mut got = Vec::new();
+        let used = notes_view::draw(p, &self.ptr, x, TOP - self.scroll, w, &self.releases, shown, &mut got);
+        p.pop_clip();
+        self.notes_h.set(used);
+        let shows = |r: RectF| r.y + r.h > view.y && r.y < view.y + view.h;
+        hits.extend(got.into_iter().filter(|(r, _)| shows(*r)).map(|(r, h)| (r, Hit::Notes(h))));
+    }
+
+    /// Back from What's new to the page it was opened from.
+    fn close_notes(&mut self) {
+        self.notes = None;
+        self.releases = Vec::new();
+        self.notes_h.set(0.0);
+        self.scroll = 0.0;
     }
 
     fn draw_sidebar(&self, p: &mut Painter, h: f32, hits: &mut Vec<(RectF, Hit)>) {
@@ -783,7 +961,10 @@ impl View {
     }
 
     fn row_height(&self, r: &Row) -> f32 {
-        row_height(r, self.content_w(), &self.cfg)
+        match r.control {
+            Control::TrayIcons => tray::height(&self.tray, self.content_w()),
+            _ => row_height(r, self.content_w(), &self.cfg),
+        }
     }
 
     /// How wide the page's cards are.
@@ -804,10 +985,14 @@ impl View {
 
     /// Keeps the page's scroll within its content.
     fn clamp_scroll(&mut self) {
+        let view_h = self.size.1 - TOP;
+        if self.notes.is_some() {
+            self.scroll = self.scroll.clamp(0.0, (self.notes_h.get() - view_h + BOTTOM_ROOM).max(0.0));
+            return;
+        }
         let page = &self.pages[self.page];
         let (_, rows) = stack(&self.row_heights(), &cards(&page.rows));
         let total = Self::preview_room(page) + rows;
-        let view_h = self.size.1 - TOP;
         self.scroll = self.scroll.clamp(0.0, (total - view_h + BOTTOM_ROOM).max(0.0));
     }
 
@@ -941,6 +1126,11 @@ impl View {
                 calendars::draw(p, &self.ptr, r, self.provider, &mut cal);
                 hits.extend(cal.into_iter().map(|(r, h)| (r, Hit::Cal(h))));
             }
+            Control::TrayIcons => {
+                let mut got = Vec::new();
+                tray::draw(p, &self.ptr, r, &self.tray, &self.cfg.taskbar, &mut got);
+                hits.extend(got.into_iter().map(|(r, h)| (r, Hit::Tray(h))));
+            }
             Control::AiAssistants | Control::AiAdd | Control::Player => {
                 let mut got = Vec::new();
                 match row.control {
@@ -959,7 +1149,7 @@ impl View {
         let w = r.w - 2.0 * INSET - if room > 0.0 { room + 16.0 } else { 0.0 };
         let has_desc = !row.desc.is_empty();
         let top = if row.control.is_block() || has_desc { r.y + 12.0 } else { r.y + (r.h - 20.0) / 2.0 };
-        let label = TextStyle { size: 14.0, color: WHITE, ..TextStyle::default() };
+        let label = TextStyle { size: 14.0, color: ink(), ..TextStyle::default() };
         p.text(tr(row.label), RectF { x: r.x + INSET, y: top, w, h: 20.0 }, &label);
         if has_desc {
             let d = TextStyle { size: 12.0, color: faint(0xA8), ..TextStyle::default() };
@@ -996,7 +1186,8 @@ impl View {
             } else if look != Look::Idle {
                 p.round_rect_stroke(ring, R_CARD + 2.0, 1.5, lit(0x40, look));
             }
-            let fill = Rgba(t.tint.0, t.tint.1, t.tint.2, t.tint.3.max(0xD0));
+            // On a light window a see-through card would show grey.
+            let fill = Rgba(t.tint.0, t.tint.1, t.tint.2, if widgets::is_light() { 0xFF } else { t.tint.3.max(0xD0) });
             p.round_rect(card, R_CARD - 1.0, fill);
             p.sheen(card, R_CARD - 1.0, WHITE, 0x14);
             p.round_rect_stroke(card, R_CARD - 1.0, 1.0, faint(0x18));
@@ -1035,7 +1226,7 @@ impl View {
             p.text(hint, RectF { x: r.x + INSET, y, w: r.w - 2.0 * INSET, h: 20.0 }, &st);
             return;
         }
-        let st = TextStyle { size: 12.0, color: WHITE, ..TextStyle::default() };
+        let st = TextStyle { size: 12.0, color: ink(), ..TextStyle::default() };
         let mut x = r.x + INSET;
         for app in list {
             let w = p.text_width(app, &st).ceil() + 40.0;
@@ -1084,7 +1275,7 @@ fn nav_item(p: &mut Painter, r: RectF, look: Look, on: bool, colour: Rgba, glyph
         p.round_rect(bar, NAV_BAR_W / 2.0, p.theme.accent);
     }
     p.icon(glyph, RectF { x: r.x + 14.0, w: NAV_ICON, ..r }, NAV_ICON, colour);
-    let st = TextStyle { size: 14.0, color: WHITE, ..TextStyle::default() };
+    let st = TextStyle { size: 14.0, color: ink(), ..TextStyle::default() };
     p.text(name, RectF { x: r.x + 44.0, w: r.w - 50.0, ..r }, &st);
 }
 
@@ -1093,7 +1284,7 @@ fn draw_brand(p: &mut Painter) {
     let accent = p.theme.accent;
     p.round_rect(RectF { x: 20.0, y: 32.0, w: 26.0, h: 10.0 }, 5.0, Rgba(0, 0, 0, 0xFF));
     p.circle(41.0, 37.0, 2.0, accent);
-    let title = TextStyle { size: 14.0, weight: 600, color: WHITE, ..TextStyle::default() };
+    let title = TextStyle { size: 14.0, weight: 600, color: ink(), ..TextStyle::default() };
     p.text("GenDock", RectF { x: 56.0, y: 22.0, w: 160.0, h: 20.0 }, &title);
     let sub = TextStyle { size: 12.0, color: faint(0xA8), ..TextStyle::default() };
     p.text(tr("Settings"), RectF { x: 56.0, y: 41.0, w: 160.0, h: 16.0 }, &sub);
@@ -1110,9 +1301,13 @@ fn why_unsaved(e: &SaveError) -> String {
 
 /// The page's title and what it is about, or `trouble` in its place.
 fn draw_head(p: &mut Painter, page: &Page, trouble: Option<&str>, x: f32, w: f32) {
-    let title = TextStyle { size: 28.0, weight: 600, color: WHITE, ..TextStyle::default() };
+    let title = TextStyle { size: 28.0, weight: 600, color: ink(), ..TextStyle::default() };
     p.text(tr(page.title), RectF { x, y: TITLE_Y, w, h: 38.0 }, &title);
-    let sub = TextStyle { size: 13.0, color: if trouble.is_some() { TROUBLE } else { faint(0xA8) }, ..TextStyle::default() };
+    let sub = TextStyle { size: 13.0, color: match trouble {
+        Some(_) if widgets::is_light() => TROUBLE_LIGHT,
+        Some(_) => TROUBLE,
+        None => faint(0xA8),
+    }, ..TextStyle::default() };
     p.text(trouble.unwrap_or(tr(page.subtitle)), RectF { x, y: SUBTITLE_Y, w, h: 20.0 }, &sub);
 }
 
@@ -1280,10 +1475,10 @@ const BUTTON_GAP: f32 = 10.0;
 const BUTTON_ROW: f32 = 40.0;
 
 /// The buttons under the version.
-fn update_buttons(status: &Status) -> [(&'static str, Hit); 3] {
+fn update_buttons(status: &Status) -> [(&'static str, Hit); 4] {
     let (_, label, hit) = update_words(status);
     // Upstream's YouTube button is left out: the channel is its author's.
-    [(label, hit), (tr("Project page"), Hit::Project), (tr("Support GenDock"), Hit::Support)]
+    [(label, hit), (tr("What's new"), Hit::WhatsNew), (tr("Project page"), Hit::Project), (tr("Support GenDock"), Hit::Support)]
 }
 
 /// Which line each button goes on in a card `w` wide. The widths are
@@ -1327,6 +1522,11 @@ fn theme_name(name: &str) -> String {
 fn capitalise(s: &str) -> String {
     let mut c = s.chars();
     c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default()
+}
+
+fn is_light_theme(t: &Theme) -> bool {
+    let Rgba(r, g, b, _) = t.text;
+    u32::from(r) * 3 + u32::from(g) * 6 + u32::from(b) < 1280
 }
 
 fn read_config() -> Config {
@@ -1374,7 +1574,7 @@ mod tests {
     fn view(title: &str, ptr: Pointer) -> View {
         let pages = pages();
         let page = pages.iter().position(|p| p.title == title).expect("page");
-        let mut v = View { pages, page, cfg: Config::default(), scroll: 0.0, drag: None, provider: 0, apps_said: None, unsaved: None, ptr, size: (W, H), flip: None };
+        let mut v = View { pages, page, cfg: Config::default(), scroll: 0.0, drag: None, provider: 0, apps_said: None, unsaved: None, ptr, size: (W, H), flip: None, notes: None, releases: Vec::new(), notes_h: Cell::new(0.0), tray: Vec::new() };
         v.clamp_scroll();
         v
     }
@@ -1403,6 +1603,70 @@ mod tests {
                 assert!(r.x >= 0.0 && r.x + r.w <= W && r.y + r.h > 0.0, "{}: {h:?} at {r:?}", page.title);
             }
         }
+    }
+
+    #[test]
+    fn the_icons_by_the_clock_are_ticked_where_they_stay_on_the_dock() {
+        use super::super::tray::tests::app;
+        let mut v = view("Taskbar", Pointer::default());
+        let tray = |v: &View| {
+            let rows = &v.pages[v.page].rows;
+            let i = rows.iter().position(|r| matches!(r.control, Control::TrayIcons)).expect("its row");
+            let mut hits = Vec::new();
+            let h = v.row_height(&rows[i]);
+            crate::ui::painter::shot::take("settings-tray", 720, h as u32, |p| v.draw_row(p, RectF { x: 0.0, y: 0.0, w: v.content_w(), h }, i, &rows[i], &mut hits));
+            (h, hits)
+        };
+        let (empty, hits) = tray(&v);
+        assert!(hits.is_empty());
+        v.tray = vec![
+            app("chat.exe|1", "Chat", None, true),
+            app("cloud.exe|1", "Cloud Drive with quite a long name", Some("Up to date"), true),
+            app("hw.exe|1", "Sensors", Some("CPU 41 °C"), false),
+            app("hw.exe|2", "Sensors", Some("GPU 50 °C"), false),
+            app("vpn.exe|1", "VPN", None, false),
+        ];
+        v.cfg.taskbar.tray_hidden = vec!["chat.exe|1".into()];
+        v.cfg.taskbar.tray_shown = vec!["vpn.exe|1".into()];
+        let (full, hits) = tray(&v);
+        assert!(full > empty && hits.len() == 5);
+        for (r, _) in &hits {
+            assert!(r.x >= 0.0 && r.x + r.w <= v.content_w() && r.y + r.h <= full, "{r:?}");
+        }
+        // A press on Chat brings it back, and nothing is kept for it any more.
+        let Hit::Tray(h) = &hits[0].1 else { panic!("{:?}", hits[0].1) };
+        assert_eq!(h.lists(&v.cfg.taskbar), (vec!["vpn.exe|1".to_string()], vec![]));
+    }
+
+    #[test]
+    fn whats_new_shows_one_version_at_a_time_and_goes_back() {
+        let mut v = view("Data & about", Pointer::default());
+        let hits = drawn("settings-data", &v);
+        assert!(hits.iter().any(|(_, h)| matches!(h, Hit::WhatsNew)), "the button is in Updates");
+        v.releases = notes::releases();
+        v.notes = Some(0);
+        let hits = drawn("settings-whats-new", &v);
+        assert!(hits.iter().any(|(_, h)| matches!(h, Hit::NotesBack)));
+        let chips = hits.iter().filter(|(_, h)| matches!(h, Hit::Notes(_))).count();
+        assert_eq!(chips, v.releases.len(), "a chip for every version");
+        for (r, h) in &hits {
+            assert!(r.x >= 0.0 && r.x + r.w <= W, "{h:?} at {r:?}");
+        }
+        // GenDock's notes are short paragraphs, so scrolling is tried on long ones (GenDock).
+        let real = std::mem::replace(&mut v.releases, notes::parse(&format!("# 9.9.9 (2026-12-31)\n\n{}", "- A point of its own line\n".repeat(40))));
+        drawn("settings-whats-new-long", &v);
+        assert!(v.notes_h.get() > H, "the long notes are longer than the window: {}", v.notes_h.get());
+        // Scrolled to the end, and no further.
+        v.scroll = 1.0e6;
+        v.clamp_scroll();
+        assert!((v.scroll - (v.notes_h.get() - (H - TOP) + BOTTOM_ROOM)).abs() < 0.5, "{}", v.scroll);
+        drawn("settings-whats-new-end", &v);
+        v.releases = real;
+        v.notes = Some(v.releases.len() - 1);
+        v.scroll = 0.0;
+        drawn("settings-whats-new-oldest", &v);
+        v.close_notes();
+        assert!(v.notes.is_none() && v.releases.is_empty());
     }
 
     #[test]
@@ -1443,6 +1707,62 @@ mod tests {
             set(lang);
             drawn(&format!("settings-taskbar-{name}"), &view("Taskbar", Pointer::default()));
         }
+        set(Lang::En);
+    }
+
+    /// Run alone with NP_SHOTS set: it changes the app's language.
+    #[test]
+    #[ignore = "pictures to look at"]
+    fn picture_settings_hebrew() {
+        use crate::i18n::{Lang, set};
+        set(Lang::He);
+        for (theme, light) in [("dark", false), ("light", true)] {
+            widgets::set_light(light);
+            for (title, name) in [("Appearance", "appearance"), ("General", "general")] {
+                let mut v = view(title, Pointer::default());
+                if light {
+                    v.cfg = config::parse("theme = \"light\"").expect("config");
+                }
+                let mut hits = Vec::new();
+                let accent = widgets::window_accent(v.cfg.active_theme().accent);
+                crate::ui::painter::shot::take(&format!("settings-he-{theme}-{name}"), W as u32, H as u32, |p| {
+                    let t = Theme { text: ink(), subtext: faint(0x9E), accent, ..Theme::default() };
+                    let t: &'static Theme = Box::leak(Box::new(t));
+                    p.theme = t;
+                    v.draw(p, true, &mut hits);
+                });
+            }
+        }
+        widgets::set_light(false);
+        set(Lang::En);
+    }
+
+    /// Run alone with NP_SHOTS set: it changes the app's language.
+    #[test]
+    #[ignore = "pictures to look at"]
+    fn picture_whats_new_light_and_hebrew() {
+        use crate::i18n::{Lang, set};
+        for (lang, name) in [(Lang::En, "en"), (Lang::He, "he")] {
+            set(lang);
+            for (theme, light) in [("dark", false), ("light", true)] {
+                widgets::set_light(light);
+                let mut v = view("Data & about", Pointer::default());
+                if light {
+                    v.cfg = config::parse("theme = \"light\"").expect("config");
+                }
+                v.releases = notes::releases();
+                v.notes = Some(0);
+                let mut hits = Vec::new();
+                let accent = widgets::window_accent(v.cfg.active_theme().accent);
+                crate::ui::painter::shot::take(&format!("whats-new-{name}-{theme}"), W as u32, H as u32, |p| {
+                    let t = Theme { text: ink(), subtext: faint(0x9E), accent, ..Theme::default() };
+                    let t: &'static Theme = Box::leak(Box::new(t));
+                    p.theme = t;
+                    v.draw(p, true, &mut hits);
+                });
+            }
+        }
+        widgets::set_light(false);
         set(Lang::En);
     }
 

@@ -468,7 +468,11 @@ impl Panel for TaskPanel {
         }
     }
 
-    fn on_char(&mut self, c: char, _ctx: &mut Ctx) -> bool {
+    fn field(&mut self) -> Option<&mut Field> {
+        Some(&mut self.find)
+    }
+
+    fn on_char(&mut self, c: char, ctx: &mut Ctx) -> bool {
         if !self.find.active() {
             return false;
         }
@@ -477,7 +481,7 @@ impl Panel for TaskPanel {
             '\u{1b}' if self.find.text.is_empty() => self.find.release(),
             '\u{1b}' => self.find.text.clear(),
             '\r' => {}
-            c => self.find.type_char(c),
+            c => self.find.on_char(c, ctx.hwnd),
         }
         self.search();
         true

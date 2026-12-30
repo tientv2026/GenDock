@@ -58,6 +58,10 @@ $env:NP_WRITE_KEYS = "1"; cargo test keys_txt
 To fix a translation, change the text after the Tab. If you speak a language
 GenDock doesn't have yet, open an issue and we'll work it out together.
 
+## Who decides
+
+GenDock is tientv2026's. They decide what goes in, merge pull requests and make the releases.
+
 ## Code of conduct
 
 Please be kind and patient with everyone here. See

@@ -63,11 +63,14 @@ fn as_text(kind: REG_VALUE_TYPE, v: &[u8]) -> (&'static str, String) {
 mod tests {
     use super::*;
     use windows::Win32::System::Registry::{RRF_RT_ANY, RegDeleteTreeW, RegGetValueW};
-    use windows::core::w;
+    use windows::core::{HSTRING, w};
 
     #[test]
     fn both_ways_write_the_same() {
-        let key = w!(r"Software\GenDock test $a.b");
+        // A key of this run's own: another run of the tests at the same time
+        // would delete it in the middle.
+        let path = HSTRING::from(format!(r"Software\GenDock test $a.b {}", std::process::id()));
+        let key = PCWSTR(path.as_ptr());
         let read = |name| {
             let (mut buf, mut len, mut kind) = ([0u8; 64], 64u32, REG_VALUE_TYPE(0));
             unsafe { RegGetValueW(HKEY_CURRENT_USER, key, name, RRF_RT_ANY, Some(&mut kind), Some(buf.as_mut_ptr().cast()), Some(&mut len)) }.ok().unwrap();

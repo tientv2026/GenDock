@@ -34,6 +34,7 @@ mod taskbar;
 mod popups;
 mod presence;
 mod preview;
+mod rating;
 mod render;
 mod screentime;
 mod search;
@@ -94,6 +95,8 @@ fn run() -> Result<()> {
     if let Some(job) = setup::job(&exe, args) {
         std::process::exit(setup::run(job));
     }
+    // Before it counts as running: opened by hand meanwhile, that one starts.
+    launch::let_screens_settle(args);
     unsafe {
         let mutex = CreateMutexW(None, true, w!("Local\\GenDock.Personal.SingleInstance"))?;
         if GetLastError() == ERROR_ALREADY_EXISTS {
@@ -106,14 +109,16 @@ fn run() -> Result<()> {
             return Ok(());
         }
 
-        // Before anything reads the files it brings; its language may be another.
-        if backup::finish() {
-            i18n::apply(&app::load_startup_config().0.general.language);
-        }
+        // Before anything reads the files it brings.
+        backup::finish();
 
         // A run that ended without restoring Windows' taskbar left a marker.
         // With the dock on, it takes over the taskbar as it is, still hidden.
-        let (cfg, cfg_err) = app::load_startup_config();
+        let (cfg, cfg_text, cfg_err) = app::load_startup_config();
+        // A restored backup's may be another, and the first read may have failed.
+        if cfg_text.is_some() {
+            i18n::apply(&cfg.general.language);
+        }
         if !taskbar::takes_over(&cfg.taskbar) {
             taskbar::explorer::recover_at_startup();
         }
@@ -125,7 +130,7 @@ fn run() -> Result<()> {
         if let Some(e) = cfg_err {
             log::debug(&e.to_string());
         }
-        let app = app::App::new(cfg, tx, rx, mutex)?;
+        let app = app::App::new(cfg, cfg_text, tx, rx, mutex)?;
         window::overlay::attach(hwnd, Box::new(app));
         if launch::opens_settings(args, false) {
             let _ = PostMessageW(Some(hwnd), events::WM_APP_SHOW, WPARAM(1), LPARAM(0));

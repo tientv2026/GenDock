@@ -66,6 +66,31 @@ pub fn order_key<I>(icon: &store::TrayIcon<I>) -> String {
     }
 }
 
+/// What an icon is known by when it is chosen to be on the dock or under "^":
+/// its GUID, or else its program's name and number. Not the program's folder,
+/// which often changes when an app updates.
+pub fn choice_key<I>(icon: &store::TrayIcon<I>) -> String {
+    match icon.id {
+        parse::TrayId::Guid(_) => order_key(icon),
+        parse::TrayId::Window(..) => format!("{}|{}", icon.exe.rsplit(['\\', '/']).next().unwrap_or_default().to_lowercase(), icon.uid),
+    }
+}
+
+/// Whether the icon `key` is on the dock: as the person chose in our Settings
+/// (#399), or else as `windows` has it.
+pub fn on_dock(key: &str, shown: &[String], hidden: &[String], windows: bool) -> bool {
+    let named = |list: &[String]| list.iter().any(|k| k == key);
+    !named(hidden) && (windows || named(shown))
+}
+
+/// The lists of icons `shown` on the dock and `hidden` under "^" after `key`
+/// is put where `show` says. It is in neither when Windows has it there anyway,
+/// so it goes on following Windows' settings.
+pub fn chosen(key: &str, show: bool, windows: bool, shown: &[String], hidden: &[String]) -> (Vec<String>, Vec<String>) {
+    let with = |list: &[String], add: bool| list.iter().filter(|k| *k != key).cloned().chain(add.then(|| key.to_string())).collect();
+    (with(shown, show && !windows), with(hidden, !show && windows))
+}
+
 /// `icons` in the dragged `order`; icons not in it follow, as they came.
 pub fn in_order<I>(icons: Vec<store::TrayIcon<I>>, order: &[String]) -> Vec<store::TrayIcon<I>> {
     let mut keyed: Vec<(usize, store::TrayIcon<I>)> = icons.into_iter().map(|i| (order.iter().position(|k| *k == order_key(&i)).unwrap_or(usize::MAX), i)).collect();
@@ -99,6 +124,28 @@ mod tests {
         assert_eq!(order_key(&TrayIcon { id: TrayId::Window(99, 7), ..by_app.clone() }), order_key(&by_app));
         let by_guid = TrayIcon { id: TrayId::Guid(0xAB), ..by_app };
         assert_eq!(order_key(&by_guid), "{000000000000000000000000000000ab}");
+    }
+
+    #[test]
+    fn a_choice_outlives_an_update_that_moves_the_program() {
+        let at = |exe: &str| TrayIcon { exe: exe.into(), ..icon(7, false) };
+        assert_eq!(choice_key(&at("C:\\Chat\\app-1.0\\Chat.EXE")), "chat.exe|7");
+        assert_eq!(choice_key(&at("C:\\Chat\\app-1.1\\Chat.exe")), "chat.exe|7");
+        assert_eq!(choice_key(&TrayIcon { id: TrayId::Guid(0xAB), ..at("a.exe") }), "{000000000000000000000000000000ab}");
+    }
+
+    #[test]
+    fn our_own_choice_goes_before_windows() {
+        let list = |s: &[&str]| s.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        let (shown, hidden) = (list(&["a"]), list(&["b"]));
+        assert!(on_dock("a", &shown, &hidden, false) && !on_dock("b", &shown, &hidden, true));
+        assert!(on_dock("c", &shown, &hidden, true) && !on_dock("c", &shown, &hidden, false), "as Windows has it");
+        // Hidden though Windows shows it, and shown again: nothing is left to keep.
+        let (s, h) = chosen("c", false, true, &shown, &hidden);
+        assert_eq!((s.clone(), h.clone()), (list(&["a"]), list(&["b", "c"])));
+        assert_eq!(chosen("c", true, true, &s, &h), (list(&["a"]), list(&["b"])));
+        assert_eq!(chosen("d", true, false, &shown, &hidden), (list(&["a", "d"]), list(&["b"])));
+        assert_eq!(chosen("a", true, false, &shown, &hidden), (list(&["a"]), list(&["b"])), "once only");
     }
 
     #[test]
@@ -136,5 +183,13 @@ mod tests {
         let (shown, more) = split_icons(&all, |t| t.uid == 1 || t.uid == 4 || t.uid == 2);
         assert_eq!(shown.iter().map(|t| t.uid).collect::<Vec<_>>(), vec![1, 4]);
         assert_eq!(more.iter().map(|t| t.uid).collect::<Vec<_>>(), vec![3]);
+    }
+
+    #[test]
+    fn without_windows_settings_visible_icons_sit_on_the_bar() {
+        let all = [icon(1, false), icon(2, true), icon(3, false)];
+        let (shown, more) = split_icons(&all, |t| settings::is_promoted(None, None, t.uid, &t.exe));
+        assert_eq!(shown.iter().map(|t| t.uid).collect::<Vec<_>>(), vec![1, 3]);
+        assert!(more.is_empty());
     }
 }

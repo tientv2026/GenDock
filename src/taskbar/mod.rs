@@ -12,10 +12,12 @@
 
 
 pub mod appbar;
+mod logos;
 mod net;
 mod ontop;
 pub mod badges;
 pub mod bar;
+mod bin;
 mod buttons;
 pub mod clock;
 mod drag;
@@ -64,7 +66,7 @@ use windows::Win32::System::SystemServices::{GUID_ACDC_POWER_SOURCE, GUID_BATTER
 use windows::Win32::UI::Input::KeyboardAndMouse::{TME_HOVER, TME_LEAVE, TRACKMOUSEEVENT, TRACKMOUSEEVENT_FLAGS, TrackMouseEvent, VK_LWIN};
 
 use windows::Win32::UI::WindowsAndMessaging::{
-    DEVICE_NOTIFY_WINDOW_HANDLE, HSHELL_GETMINRECT, HWND_BROADCAST, KillTimer, PBT_POWERSETTINGCHANGE, PostMessageW, RegisterWindowMessageW, SPI_SETWORKAREA, SetTimer, WM_CLOSE, WM_SETTINGCHANGE, WM_LBUTTONUP, WM_MBUTTONUP,
+    DEVICE_NOTIFY_WINDOW_HANDLE, HSHELL_GETMINRECT, HWND_BROADCAST, KillTimer, PBT_POWERSETTINGCHANGE, PostMessageW, RegisterWindowMessageW, SPI_SETWORKAREA, SetTimer, WM_CLOSE, WM_SETTINGCHANGE, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP,
     WM_CAPTURECHANGED, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_POWERBROADCAST, WM_RBUTTONUP, WM_TIMER,
 };
 
@@ -72,7 +74,7 @@ use windows::core::w;
 
 use crate::config::{BatteryOpens, Config, TaskbarCfg, Theme};
 use crate::controls::system::send_keys;
-use crate::events::{AppEvent, EventSender, WM_APP_ANIM_DONE, WM_APP_APPBAR, WM_APP_NET, WM_APP_NUMBER, WM_APP_PINS, WM_APP_TASKS};
+use crate::events::{AppEvent, EventSender, WM_APP_ANIM_DONE, WM_APP_APPBAR, WM_APP_BIN, WM_APP_BIN_FULL, WM_APP_NET, WM_APP_NUMBER, WM_APP_PINS, WM_APP_TASKS};
 use windows::Win32::UI::Shell::ABN_POSCHANGED;
 use crate::layout::RectI;
 use crate::log;
@@ -118,6 +120,8 @@ const TIMER_NET_LIVE: usize = 16;
 const TIMER_TRAY_MENU: usize = 17;
 /// The docks come above other topmost windows once the windows have settled.
 const TIMER_RAISE: usize = 18;
+/// A look into the Recycle Bin once it has settled.
+const TIMER_BIN: usize = 19;
 /// Longer than Windows takes to bring every window back after Win+D.
 const RAISE_MS: u32 = 700;
 const LANG_MS: u32 = 300;
@@ -188,6 +192,12 @@ enum Deferred {
     Pins,
     /// The network connection changed.
     Net,
+    /// The Recycle Bin changed.
+    BinNews,
+    /// Whether anything is in it.
+    BinFull(bool),
+    /// Something dragged over a dock (its raw HWND) left it or was dropped.
+    DragLeft(isize),
     /// A shell hook message (code, lParam).
     Shell(usize, isize),
     /// A window was cloaked or uncloaked.
@@ -232,6 +242,7 @@ enum RightMenu {
     WinX,
     Task(usize),
     Tray(usize),
+    Bin,
     Nothing,
     Dock,
 }
@@ -241,6 +252,7 @@ fn right_menu(hit: Option<BarHit>) -> RightMenu {
         Some(BarHit::Start) => RightMenu::WinX,
         Some(BarHit::Task(g)) => RightMenu::Task(g),
         Some(BarHit::Tray(k)) => RightMenu::Tray(k),
+        Some(BarHit::Bin) => RightMenu::Bin,
         Some(BarHit::More) => RightMenu::Nothing,
         _ => RightMenu::Dock,
     }
@@ -301,12 +313,18 @@ struct Host {
     start_was_open: bool,
     /// Whether Windows' Search was open when its button was pressed.
     search_was_open: bool,
+    /// The app the middle button was pressed on.
+    middle_pressed: Option<String>,
     /// The network as its button last showed it.
     net: Net,
     /// The network's speed, while its popup shows.
     speed: Option<net::Speed>,
     /// The speed that always shows, when it is on.
     live: Option<net::Live>,
+    /// Whether anything is in the Recycle Bin, as its button last showed it.
+    bin_full: bool,
+    /// News of the Recycle Bin, while it is on the dock.
+    bin_watch: Option<bin::Watch>,
     /// Battery and power source notifications, on the first bar.
     power: Vec<HPOWERNOTIFY>,
     /// Running windows and pins, grouped into buttons.
@@ -343,12 +361,16 @@ struct Host {
     badges: badges::Badges,
     /// The screen (monitor id) each window is on.
     screens: HashMap<isize, String>,
+    /// A window just minimised or restored from a dock: (hwnd, bar index, ms since boot).
+    min_bar: Option<(isize, usize, u64)>,
     /// A button held down, or dragged.
     press: Option<drag::Press>,
     /// A press on an icon in the "^" flyout.
     flyout_press: Option<drag::FlyoutPress>,
     /// Something dragged over the dock from elsewhere.
     over: drop::DragOver,
+    /// The bar (raw HWND) it is over.
+    dragged_on: Option<isize>,
     /// Win+1 to 9, while ours replaces Windows' taskbar.
     number_keys: Option<numkeys::NumberKeys>,
 }
@@ -399,6 +421,9 @@ fn run(job: Deferred) {
         Deferred::Number(n, new) => slot.iter_mut().for_each(|h| h.on_number(n, new)),
         Deferred::Pins => slot.iter_mut().for_each(Host::on_windows_pins),
         Deferred::Net => slot.iter_mut().for_each(Host::on_net_changed),
+        Deferred::DragLeft(w) => slot.iter_mut().for_each(|h| h.drag_left(HWND(w as *mut _))),
+        Deferred::BinNews => slot.iter().for_each(Host::on_bin_news),
+        Deferred::BinFull(full) => slot.iter_mut().for_each(|h| h.on_bin_full(full)),
     });
 }
 
@@ -431,7 +456,7 @@ fn sync_in_place(h: &mut Host, cfg: &Config, pins_changed: bool) {
     PACE.with(|p| p.set(h.cfg.speed.pace()));
     for b in &mut h.bars {
         b.visual.set_pace(h.cfg.speed.pace());
-        b.set_status_order(&h.cfg.status_order);
+        b.set_status_layout(&h.cfg);
     }
     if pins_changed {
         h.load_pins();
@@ -439,10 +464,12 @@ fn sync_in_place(h: &mut Host, cfg: &Config, pins_changed: bool) {
     h.set_theme(cfg.active_theme());
     h.read_lang();
     h.refresh_tray();
+    h.refresh_overflow();
     if h.flyout.as_ref().is_some_and(|f| f.flyout.kind == flyout::FlyoutKind::TrayOverflow && !h.bar_has_tray(f.bar)) {
         h.close_flyout();
     }
     h.arm_live_speed();
+    h.watch_bin();
     h.redraw_all();
     h.keep_space();
     h.refresh_hiding();
@@ -489,6 +516,21 @@ pub fn enabled() -> bool {
     ENABLED.get()
 }
 
+pub use ontop::is_topmost;
+pub use traybar::{TrayChoice, same_program};
+
+/// The icons by the clock, as the dock has them now (on the UI thread).
+pub fn tray_apps() -> traybar::TrayApps {
+    let all = HOST.with(|h| h.try_borrow().ok().and_then(|h| h.as_ref()?.tray.as_ref().map(tray::host::TrayHost::snapshot)));
+    traybar::TrayApps::new(all.unwrap_or_default())
+}
+
+/// The icons Settings lists to be kept on the dock or under "^" (on the UI
+/// thread): empty while the dock is off, `None` when it is too busy to say.
+pub fn tray_choices() -> Option<Vec<TrayChoice>> {
+    HOST.with(|h| h.try_borrow().ok().map(|h| h.as_ref().map(Host::tray_choices).unwrap_or_default()))
+}
+
 /// Tells the dock whether the island is paused (App on the UI thread).
 pub fn set_paused(paused: bool) {
     PAUSED.with(|p| p.set(paused));
@@ -515,6 +557,10 @@ pub fn route(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
             return Some(LRESULT(0));
         }
         if msg != 0 && msg == SHELL_MSG.get() {
+            // Asked for an answer now, on a pointer that won't last.
+            if wp.0 as u32 == HSHELL_GETMINRECT {
+                return Some(buttons::min_rect_while_busy(lp.0));
+            }
             QUEUE.with_borrow_mut(|q| q.push_back(Deferred::Shell(wp.0, lp.0)));
             return Some(LRESULT(0));
         }
@@ -524,6 +570,14 @@ pub fn route(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
         }
         if msg == WM_APP_NET {
             QUEUE.with_borrow_mut(|q| q.push_back(Deferred::Net));
+            return Some(LRESULT(0));
+        }
+        if msg == WM_APP_BIN {
+            QUEUE.with_borrow_mut(|q| q.push_back(Deferred::BinNews));
+            return Some(LRESULT(0));
+        }
+        if msg == WM_APP_BIN_FULL {
+            QUEUE.with_borrow_mut(|q| q.push_back(Deferred::BinFull(wp.0 != 0)));
             return Some(LRESULT(0));
         }
         if msg == WM_APP_PINS {
@@ -587,9 +641,12 @@ impl Host {
             quick_was_open: false,
             start_was_open: false,
             search_was_open: false,
+            middle_pressed: None,
             net: net::link(),
             speed: None,
             live: None,
+            bin_full: false,
+            bin_watch: None,
             power: Vec::new(),
             tasks: TaskList::new(),
             front: None,
@@ -609,9 +666,11 @@ impl Host {
             aim_wait: None,
             badges: badges::Badges::default(),
             screens: HashMap::new(),
+            min_bar: None,
             press: None,
             flyout_press: None,
             over: drop::DragOver::default(),
+            dragged_on: None,
             number_keys: None,
         };
         if mode == Mode::Real {
@@ -644,6 +703,7 @@ impl Host {
         h.refresh_hiding();
         h.arm_clock();
         h.arm_live_speed();
+        h.watch_bin();
         h.watch_power();
         Some(h)
     }
@@ -698,12 +758,14 @@ impl Host {
         self.hover = None;
         self.press = None;
         self.flyout_press = None;
+        self.min_bar = None;
         self.stop_speed();
         self.fading.clear();
         // Another size needs other icons.
         self.icons.clear();
         self.unwatch_power();
         self.unwatch_tasks();
+        self.bin_watch = None;
         self.bars.clear();
         self.add_bars(geometry::wanted_monitors(&monitors::enumerate(), self.cfg.monitors));
         self.report_to_first_bar();
@@ -716,6 +778,7 @@ impl Host {
         self.arm_clock();
         self.watch_power();
         self.watch_tasks();
+        self.watch_bin();
         self.place_tray();
     }
 
@@ -742,8 +805,13 @@ impl Host {
         let stays = self.cfg.keeps_room();
         // Windows keeps a staying dock's strip itself; only if it refuses
         // do we set the work area for that dock (issue #11's flicker).
-        for b in &mut self.bars {
-            b.appbar = appbar::apply(b.hwnd, b.side, b.appbar, stays.then_some(b.area));
+        let wanted = |b: &Bar| stays.then_some(b.area);
+        let news = self.bars.iter().any(|b| appbar::step(b.appbar, wanted(b)) != appbar::Step::Nothing);
+        let bars = &mut self.bars;
+        let mut ask = || bars.iter_mut().for_each(|b| b.appbar = appbar::apply(b.hwnd, b.side, b.appbar, wanted(b)));
+        match self.tray.as_ref().filter(|_| news) {
+            Some(tray) => tray.aside(ask),
+            None => ask(),
         }
         let ours: Vec<RectI> = self.bars.iter().filter_map(|b| b.appbar).collect();
         let here: Vec<RectI> = self.bars.iter().filter(|b| stays && b.appbar.is_none()).map(|b| b.area).collect();
@@ -845,6 +913,7 @@ impl Host {
     fn scene(&mut self, i: usize) -> BarScene {
         let hwnd = self.bars[i].hwnd;
         let tasks = self.task_cells(i);
+        let bin = self.cfg.recycle_bin.then(|| self.bin_cell(i));
         let (tray, chevron) = self.tray_scene(i);
         BarScene {
             clock: self.cfg.clock.then(|| if self.side.is_vertical() { clock::clock_text_short() } else { clock::clock_text() }),
@@ -861,10 +930,12 @@ impl Host {
             sound: self.sound.filter(|_| self.cfg.sound),
             quick: self.cfg.quick.shows(self.battery.is_some()),
             tasks,
+            bin,
             tray,
             chevron,
             desktop: self.cfg.desktop,
             desktop_line: self.cfg.desktop_line,
+            highlight: self.cfg.highlight,
         }.with_tray(self.bar_has_tray(i))
     }
 
@@ -1060,6 +1131,7 @@ impl Host {
         self.icons.clear();
         self.flyout = None;
         self.peek = None;
+        self.min_bar = None;
         self.fading.clear();
         self.redraw_all();
         self.refresh_hiding();
@@ -1362,6 +1434,9 @@ impl Host {
             WM_APP_NUMBER => self.on_number(wp.0, lp.0 != 0),
             WM_APP_PINS => self.on_windows_pins(),
             WM_APP_NET => self.on_net_changed(),
+            WM_APP_BIN => self.on_bin_news(),
+            WM_APP_BIN_FULL => self.on_bin_full(wp.0 != 0),
+            WM_TIMER if wp.0 == TIMER_BIN => self.on_bin_timer(hwnd),
             WM_TIMER if wp.0 == TIMER_NET => self.on_speed_timer(),
             WM_TIMER if wp.0 == TIMER_NET_LIVE => self.on_live_timer(),
             // The end of a drag isn't a click.
@@ -1413,6 +1488,9 @@ impl Host {
             }
             WM_MOUSEMOVE => {
                 let (x, y) = point(lp);
+                // The pointer moves here by itself again: no drag is on, even
+                // if its program ended without a word.
+                self.dragged_on = None;
                 // Whatever the pointer is over, its leaving is heard (a part
                 // also asks for the hover; this leaves that be).
                 track_leave(self.bars[i].hwnd, TME_LEAVE);
@@ -1451,12 +1529,18 @@ impl Host {
                     None => {}
                 }
             }
+            WM_MBUTTONDOWN => {
+                let (x, y) = point(lp);
+                self.middle_pressed = match self.bars[i].hit(x, y) {
+                    Some(BarHit::Task(g)) => self.bar_groups(i).get(g).map(|g| g.key.clone()),
+                    _ => None,
+                };
+            }
             WM_MBUTTONUP => {
                 let (x, y) = point(lp);
-                if let Some(BarHit::Task(g)) = self.bars[i].hit(x, y)
-                    && let Some(group) = self.bar_groups(i).get(g).cloned()
-                {
-                    self.launch_group(&group);
+                let pressed = self.middle_pressed.take();
+                if let Some(BarHit::Task(g)) = self.bars[i].hit(x, y) {
+                    self.middle_click(i, g, pressed.as_deref());
                 }
             }
             // Over the speaker the wheel always turns the volume, as on Windows' bar.
@@ -1468,6 +1552,7 @@ impl Host {
                     RightMenu::WinX => send_keys(&WIN_X),
                     RightMenu::Task(g) => self.task_menu(i, g),
                     RightMenu::Tray(k) => self.click_tray(i, k, msg),
+                    RightMenu::Bin => self.bin_menu(i),
                     RightMenu::Nothing => {}
                     RightMenu::Dock => self.dock_menu(i, x, y),
                 }
@@ -1577,6 +1662,7 @@ fn click(h: BarHit, tx: &EventSender, battery: BatteryOpens, quick_was_open: boo
         BarHit::Clock => send_keys(&[win, u16::from(b'N')]),
         BarHit::Desktop => send_keys(&[win, u16::from(b'D')]),
         BarHit::Mic => crate::controls::system::open(tray::MIC_SETTINGS),
+        BarHit::Bin => bin::open(),
         BarHit::Battery | BarHit::Quick | BarHit::Sound => match battery {
             BatteryOpens::Island => tx.send(AppEvent::OpenControls),
             BatteryOpens::Windows => quick::toggle(quick_was_open),
@@ -1597,6 +1683,7 @@ impl Drop for Host {
         self.flyout = None;
         self.fading.clear();
         self.unwatch_power();
+        self.bin_watch = None;
         if let Some(w) = self.watching.take() {
             winwatch::stop(HWND(w as *mut _));
             SHELL_MSG.set(0);
@@ -1670,7 +1757,7 @@ mod tests {
 
     #[test]
     fn the_dock_timers_never_share_an_id() {
-        let ids = [TIMER_CLOCK, TIMER_FADE, TIMER_EXPLORER, TIMER_LENS, TIMER_LOOK, TIMER_SPACE, TIMER_DEAD, TIMER_LANG, TIMER_NET, TIMER_LANG_WATCH, TIMER_NET_LIVE, TIMER_TRAY_MENU, TIMER_RAISE];
+        let ids = [TIMER_CLOCK, TIMER_FADE, TIMER_EXPLORER, TIMER_LENS, TIMER_LOOK, TIMER_SPACE, TIMER_DEAD, TIMER_LANG, TIMER_NET, TIMER_LANG_WATCH, TIMER_NET_LIVE, TIMER_TRAY_MENU, TIMER_RAISE, TIMER_BIN, peekbar::TIMER_PEEK, peekbar::TIMER_AIM, tuck::TIMER_EDGE, tuck::TIMER_AWAY];
         let mut seen = std::collections::HashSet::new();
         assert!(ids.iter().all(|i| seen.insert(*i)), "{ids:?}");
         // Win+Space changes it without a reliable word from Windows (#37),
@@ -1690,6 +1777,7 @@ mod tests {
         assert_eq!(right_menu(Some(BarHit::Start)), RightMenu::WinX);
         assert_eq!(right_menu(Some(BarHit::Task(2))), RightMenu::Task(2));
         assert_eq!(right_menu(Some(BarHit::More)), RightMenu::Nothing);
+        assert_eq!(right_menu(Some(BarHit::Bin)), RightMenu::Bin);
         assert_eq!(right_menu(None), RightMenu::Dock, "an empty part keeps the dock's menu");
         assert_eq!(right_menu(Some(BarHit::Clock)), RightMenu::Dock);
         assert_eq!(WIN_X, [VK_LWIN.0, b'X' as u16]);
@@ -1728,6 +1816,12 @@ mod tests {
         let base = TaskbarCfg::default();
         let changed = TaskbarCfg { status_order: vec![crate::config::StatusItem::Clock], ..base.clone() };
         assert!(same_bars(&base, &changed));
+    }
+
+    #[test]
+    fn toggling_compact_status_icons_keeps_the_same_bars() {
+        let base = TaskbarCfg::default();
+        assert!(same_bars(&base, &TaskbarCfg { compact_status_icons: true, ..base.clone() }));
     }
 
     #[test]

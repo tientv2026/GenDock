@@ -51,8 +51,14 @@ const CUSTOM_FOOTER: u32 = 0xBABF_FBAB;
 const CUSTOM_VERSION: u32 = 2;
 /// Maximum items shown from Recent/Frequent and custom/overall sections so the menu stays compact.
 const MAX_KNOWN_ITEMS: usize = 5;
+/// What the person pinned is their own choice: all of it, up to a sane number,
+/// and it takes no room from the other sections (#411).
+const MAX_PINNED_ITEMS: usize = 20;
 const MAX_CUSTOM_ITEMS: usize = 10;
 const MAX_TOTAL_ITEMS: usize = 15;
+/// The sections by these names are treated apart where there is little room.
+pub const PINNED: &str = "Pinned";
+pub const TASKS: &str = "Tasks";
 /// Fail-safe caps: skip oversized Jump List files and stop reading if slow.
 const MAX_FILE_BYTES: u64 = 2 * 1024 * 1024;
 pub const LOAD_BUDGET: Duration = Duration::from_millis(120);
@@ -470,7 +476,7 @@ pub fn combine_sections(
 
     let mut non_task_used = 0usize;
     if !pinned.is_empty() {
-        push_section(&mut sections, &mut seen, &mut non_task_used, non_task_budget, "Pinned".to_string(), pinned, MAX_KNOWN_ITEMS);
+        push_section(&mut sections, &mut seen, &mut 0, MAX_PINNED_ITEMS, PINNED.to_string(), pinned, MAX_PINNED_ITEMS);
     }
     for (title, items, limit) in non_task_cats {
         push_section(&mut sections, &mut seen, &mut non_task_used, non_task_budget, title, items, limit);
@@ -481,7 +487,7 @@ pub fn combine_sections(
 
     let mut total = non_task_used;
     for tasks in tasks_sections {
-        push_section(&mut sections, &mut seen, &mut total, MAX_TOTAL_ITEMS, "Tasks".to_string(), tasks, MAX_TOTAL_ITEMS);
+        push_section(&mut sections, &mut seen, &mut total, MAX_TOTAL_ITEMS, TASKS.to_string(), tasks, MAX_TOTAL_ITEMS);
     }
 
     JumpList { sections }
@@ -810,7 +816,7 @@ fn read_automatic_destinations(
                 .collect()
         };
 
-        let pinned = load_list(pinned_e, MAX_KNOWN_ITEMS);
+        let pinned = load_list(pinned_e, MAX_PINNED_ITEMS);
         let recent = if need_recent { load_list(recent_e, MAX_KNOWN_ITEMS * 2) } else { Vec::new() };
         let frequent = if need_frequent { load_list(frequent_e, MAX_KNOWN_ITEMS * 2) } else { Vec::new() };
         Some((pinned, recent, frequent))
@@ -1073,7 +1079,7 @@ pub fn scaled_asset_candidates(path: &Path) -> Vec<PathBuf> {
     out
 }
 
-fn package_install_dir(family: &str) -> Option<PathBuf> {
+pub(super) fn package_install_dir(family: &str) -> Option<PathBuf> {
     unsafe {
         let fam = HSTRING::from(family);
         let mut count = 0u32;
@@ -1602,6 +1608,17 @@ mod tests {
         assert_eq!(list.sections[1].items.len(), 3);
         let total: usize = list.sections.iter().map(|s| s.items.len()).sum();
         assert!(total <= MAX_TOTAL_ITEMS);
+    }
+
+    #[test]
+    fn everything_pinned_shows_and_takes_no_room_from_the_rest() {
+        let files = |what: &str, n: usize| (0..n).map(|i| test_item(&format!("{what} {i}"), &format!("{what}{i}"))).collect::<Vec<_>>();
+        let custom = vec![CustomCategory::Known(KnownCategory::Frequent), CustomCategory::Tasks(files("Task", 2))];
+        let list = combine_sections(custom, true, files("Folder", 12), Vec::new(), files("Often", 12));
+        let got: Vec<(&str, usize)> = list.sections.iter().map(|s| (s.title.as_str(), s.items.len())).collect();
+        assert_eq!(got, [("Pinned", 12), ("Frequent", 5), ("Tasks", 2)]);
+        let many = combine_sections(Vec::new(), false, files("Folder", 60), Vec::new(), Vec::new());
+        assert_eq!(many.sections[0].items.len(), MAX_PINNED_ITEMS);
     }
 
     #[test]

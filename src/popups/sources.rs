@@ -294,7 +294,15 @@ pub fn brightness_from_broadcast(wparam: WPARAM, lparam: LPARAM) -> Option<u8> {
 /// `DEVPKEY_Bluetooth_Battery`, when the device exposes it.
 const BATTERY_KEY: &str = "{104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2";
 
-/// Watches for Bluetooth devices connecting and going away (Classic and LE).
+/// Narrows a watcher's filter to paired devices. Windows also connects for a
+/// moment to unpaired ones nearby (a stranger's phone, a TV), which is no
+/// news (#390).
+fn paired_only(selector: &HSTRING) -> HSTRING {
+    HSTRING::from(format!("{} AND System.Devices.Aep.IsPaired:=System.StructuredQueryType.Boolean#True", selector.to_string_lossy()))
+}
+
+/// Watches for paired Bluetooth devices connecting and going away (Classic
+/// and LE).
 pub struct BluetoothWatch {
     watchers: Vec<DeviceWatcher>,
 }
@@ -308,7 +316,7 @@ impl BluetoothWatch {
         let mut watchers = Vec::new();
         for sel in selectors {
             let props: windows::Foundation::Collections::IIterable<HSTRING> = vec![HSTRING::from(BATTERY_KEY)].into();
-            let w = DeviceInformation::CreateWatcherAqsFilterAndAdditionalProperties(&sel, &props)?;
+            let w = DeviceInformation::CreateWatcherAqsFilterAndAdditionalProperties(&paired_only(&sel), &props)?;
             // Devices already connected at startup arrive before
             // EnumerationCompleted; only later arrivals are "just connected".
             let ready = Arc::new(AtomicBool::new(false));
@@ -435,6 +443,43 @@ impl WifiWatch {
 impl Drop for WifiWatch {
     fn drop(&mut self) {
         let _ = NetworkInformation::RemoveNetworkStatusChanged(self.token);
+    }
+}
+
+#[cfg(test)]
+mod bluetooth_tests {
+    use super::*;
+
+    #[test]
+    fn only_paired_devices_are_watched() {
+        // #390: a neighbour's phone was announced as connected.
+        let paired = "System.Devices.Aep.IsPaired:=System.StructuredQueryType.Boolean#True";
+        assert_eq!(paired_only(&HSTRING::from("A:=1 AND (B:=2 OR C:=3)")).to_string_lossy(), format!("A:=1 AND (B:=2 OR C:=3) AND {paired}"));
+    }
+
+    /// The devices connected now, with and without the pairing filter:
+    /// cargo test live_paired_bluetooth -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn live_paired_bluetooth() {
+        unsafe {
+            let _ = windows::Win32::System::Com::CoInitializeEx(None, windows::Win32::System::Com::COINIT_MULTITHREADED);
+        }
+        for sel in [
+            BluetoothDevice::GetDeviceSelectorFromConnectionStatus(BluetoothConnectionStatus::Connected).unwrap(),
+            BluetoothLEDevice::GetDeviceSelectorFromConnectionStatus(BluetoothConnectionStatus::Connected).unwrap(),
+        ] {
+            let count = |s: &HSTRING| DeviceInformation::FindAllAsyncAqsFilter(s).unwrap().join().unwrap().Size().unwrap();
+            println!("connected {} paired {}", count(&sel), count(&paired_only(&sel)));
+        }
+        // Not connected ones too, against Windows' own list of paired ones.
+        for (away, paired) in [
+            (BluetoothDevice::GetDeviceSelectorFromConnectionStatus(BluetoothConnectionStatus::Disconnected), BluetoothDevice::GetDeviceSelectorFromPairingState(true)),
+            (BluetoothLEDevice::GetDeviceSelectorFromConnectionStatus(BluetoothConnectionStatus::Disconnected), BluetoothLEDevice::GetDeviceSelectorFromPairingState(true)),
+        ] {
+            let count = |s: &HSTRING| DeviceInformation::FindAllAsyncAqsFilter(s).unwrap().join().unwrap().Size().unwrap();
+            println!("away and paired {} of {} paired", count(&paired_only(&away.unwrap())), count(&paired.unwrap()));
+        }
     }
 }
 

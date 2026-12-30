@@ -7,7 +7,7 @@ use std::sync::Mutex;
 
 use windows::Win32::Devices::Display::{
     DestroyPhysicalMonitors, GetMonitorBrightness, GetNumberOfPhysicalMonitorsFromHMONITOR, GetPhysicalMonitorsFromHMONITOR,
-    PHYSICAL_MONITOR, SetMonitorBrightness,
+    GetVCPFeatureAndVCPFeatureReply, PHYSICAL_MONITOR, SetMonitorBrightness, SetVCPFeature,
 };
 use windows::Win32::Foundation::{LPARAM, RECT};
 use windows::Win32::Graphics::Gdi::{
@@ -55,6 +55,10 @@ pub struct Display {
     ddc: Vec<Ddc>,
     /// The screen the slider changes; only that one (#36).
     chosen: Option<Screen>,
+    /// The physical identity of `chosen` when it is an external monitor, so
+    /// rediscovery keeps the same target even if another monitor drops out or
+    /// shares an HMONITOR with a sibling.
+    chosen_key: Option<DdcTarget>,
     /// The monitors there were when last looked for (handles and device IDs).
     monitors: Vec<MonitorKey>,
     /// When the chosen screen last failed to answer and was looked for again.
@@ -64,7 +68,7 @@ pub struct Display {
 impl Display {
     pub fn new() -> Display {
         let wmi = connect().ok();
-        let mut d = Display { wmi, built_in: false, ddc: Vec::new(), chosen: None, monitors: Vec::new(), looked: None };
+        let mut d = Display { wmi, built_in: false, ddc: Vec::new(), chosen: None, chosen_key: None, monitors: Vec::new(), looked: None };
         d.find_screens();
         d
     }
@@ -78,8 +82,23 @@ impl Display {
         self.ddc = ddc_screens(&list);
         self.monitors = list.into_iter().map(|(_, k)| k).collect();
         let all = self.screens();
-        if self.chosen.is_none_or(|c| !all.contains(&c)) {
+        if let Some(target) = &self.chosen_key {
+            if let Some(i) = self.ddc.iter().position(|m| &m.target == target) {
+                self.chosen = Some(Screen::External(i));
+            } else {
+                self.chosen = all.first().copied();
+                self.chosen_key = self.chosen_external_key();
+            }
+        } else if self.chosen.is_none_or(|c| !all.contains(&c)) {
             self.chosen = all.first().copied();
+            self.chosen_key = self.chosen_external_key();
+        }
+    }
+
+    fn chosen_external_key(&self) -> Option<DdcTarget> {
+        match self.chosen? {
+            Screen::BuiltIn => None,
+            Screen::External(i) => self.ddc.get(i).map(|m| m.target.clone()),
         }
     }
 
@@ -104,6 +123,22 @@ impl Display {
         self.brightness()
     }
 
+    /// Like `look_again`, but also reports whether the rediscovered screen is
+    /// the same physical target that failed. Returns `None` when skipped by
+    /// cooldown (so callers keep their cached brightness).
+    pub fn look_again_same_target(&mut self) -> Option<(Option<f32>, bool)> {
+        let now = std::time::Instant::now();
+        if !should_look_again(self.chosen, self.looked, now) {
+            return None;
+        }
+        let before = (self.chosen.map(|s| matches!(s, Screen::BuiltIn)), self.chosen_key.clone());
+        self.looked = Some(now);
+        self.find_screens();
+        let fresh = self.brightness();
+        let after = (self.chosen.map(|s| matches!(s, Screen::BuiltIn)), self.chosen_key.clone());
+        Some((fresh, same_target(before, after)))
+    }
+
     pub fn screens(&self) -> Vec<Screen> {
         screens(self.built_in, self.ddc.len())
     }
@@ -116,6 +151,7 @@ impl Display {
     pub fn switch_screen(&mut self) {
         self.find_screens();
         self.chosen = next_screen(&self.screens(), self.chosen);
+        self.chosen_key = self.chosen_external_key();
     }
 
     /// The chosen screen's brightness, 0..=1.
@@ -188,22 +224,117 @@ fn wmi_set(svc: &IWbemServices, pct: u8) -> Result<()> {
     }
 }
 
+/// How an external monitor answered a brightness question.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum DdcWay {
+    /// The high-level `GetMonitorBrightness` / `SetMonitorBrightness` API.
+    HighLevel,
+    /// Low-level DDC/CI VCP luminance (`0x10`), for monitors (often over
+    /// DisplayPort) where the high-level call fails or lacks capabilities data.
+    Vcp,
+}
+
+/// Outcome of a single DDC/CI brightness query.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ProbeReply {
+    /// The API call failed (no DDC/CI reply).
+    NoReply,
+    /// The monitor acknowledged the call, but its range cannot be used.
+    Unusable,
+    /// The monitor returned a usable `(min, cur, max)` range.
+    Usable(u32, u32, u32),
+}
+
+impl ProbeReply {
+    fn usable(self) -> Option<(u32, u32, u32)> {
+        match self {
+            ProbeReply::Usable(min, cur, max) => Some((min, cur, max)),
+            ProbeReply::NoReply | ProbeReply::Unusable => None,
+        }
+    }
+
+    fn answered(self) -> bool {
+        !matches!(self, ProbeReply::NoReply)
+    }
+}
+
+/// Physical monitor identity, including its index within `HMONITOR` so
+/// monitors grouped under the same `HMONITOR` stay distinguishable.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct DdcTarget {
+    key: MonitorKey,
+    physical_index: usize,
+}
+
 /// One external monitor that speaks DDC/CI, with the range it reported.
 struct Ddc {
+    target: DdcTarget,
     monitor: PHYSICAL_MONITOR,
-    min: u32,
-    max: u32,
+    way: Cell<DdcWay>,
+    min: Cell<u32>,
+    max: Cell<u32>,
     /// What it said when it was looked for, until that is read.
     said: Cell<Option<f32>>,
 }
+
+/// MCCS VCP code for display luminance (brightness).
+const VCP_LUMINANCE: u8 = 0x10;
 
 /// How long a monitor that was just asked gets before it is asked again: the
 /// DDC/CI standard gives it 50 ms.
 const DDC_PAUSE: std::time::Duration = std::time::Duration::from_millis(60);
 
+/// Tries a DDC/CI call once, then once more after `pause` when it misses.
+fn retry_ddc<T>(mut ask: impl FnMut() -> Option<T>, mut pause: impl FnMut()) -> Option<T> {
+    ask().or_else(|| {
+        pause();
+        ask()
+    })
+}
+
+/// Picks the high-level brightness API when it answers, otherwise falls back
+/// to low-level VCP luminance.
+fn choose_ddc<T>(high: impl FnOnce() -> Option<T>, vcp: impl FnOnce() -> Option<T>) -> Option<(DdcWay, T)> {
+    high().map(|v| (DdcWay::HighLevel, v)).or_else(|| vcp().map(|v| (DdcWay::Vcp, v)))
+}
+
+/// Maps a normalized slider fraction `0..=1` onto `[min, max]`.
+fn target_level(min: u32, max: u32, v: f32) -> u32 {
+    min + ((max - min) as f32 * v.clamp(0.0, 1.0)).round() as u32
+}
+
+/// True only when both targets refer to the exact same physical screen.
+fn same_target(before: (Option<bool>, Option<DdcTarget>), after: (Option<bool>, Option<DdcTarget>)) -> bool {
+    before.0.is_some() && before == after
+}
+
 /// Where `cur` lies in the range a monitor reported, 0..=1.
 fn level(min: u32, cur: u32, max: u32) -> Option<f32> {
     (max > min).then(|| (cur.clamp(min, max) - min) as f32 / (max - min) as f32)
+}
+
+fn read_high_level(monitor: &PHYSICAL_MONITOR) -> ProbeReply {
+    let (mut min, mut cur, mut max) = (0u32, 0u32, 0u32);
+    let ok = unsafe { GetMonitorBrightness(monitor.hPhysicalMonitor, &mut min, &mut cur, &mut max) } != 0;
+    if !ok {
+        ProbeReply::NoReply
+    } else if level(min, cur, max).is_some() {
+        ProbeReply::Usable(min, cur, max)
+    } else {
+        ProbeReply::Unusable
+    }
+}
+
+fn read_vcp(monitor: &PHYSICAL_MONITOR) -> ProbeReply {
+    let (mut cur, mut max) = (0u32, 0u32);
+    let ok = unsafe { GetVCPFeatureAndVCPFeatureReply(monitor.hPhysicalMonitor, VCP_LUMINANCE, None, &mut cur, Some(&mut max)) } != 0;
+    if !ok {
+        ProbeReply::NoReply
+    } else if level(0, cur, max).is_some() {
+        ProbeReply::Usable(0, cur, max)
+    } else {
+        ProbeReply::Unusable
+    }
 }
 
 impl Ddc {
@@ -211,19 +342,47 @@ impl Ddc {
     /// what it said when it was looked for counts once (#273).
     fn get(&self) -> Option<f32> {
         self.said.take().or_else(|| {
-            let (mut min, mut cur, mut max) = (0u32, 0u32, 0u32);
-            let ok = unsafe { GetMonitorBrightness(self.monitor.hPhysicalMonitor, &mut min, &mut cur, &mut max) } != 0;
-            level(min, cur, max).filter(|_| ok)
+            let (min, cur, max) = match self.way.get() {
+                DdcWay::HighLevel => read_high_level(&self.monitor).usable()?,
+                DdcWay::Vcp => read_vcp(&self.monitor).usable()?,
+            };
+            self.min.set(min);
+            self.max.set(max);
+            level(min, cur, max)
         })
     }
 
     fn set(&self, v: f32) -> bool {
-        let target = self.min + ((self.max - self.min) as f32 * v.clamp(0.0, 1.0)).round() as u32;
-        let ask = || unsafe { SetMonitorBrightness(self.monitor.hPhysicalMonitor, target) != 0 };
+        let pause = || std::thread::sleep(DDC_PAUSE);
+        let set_high = || {
+            let target = target_level(self.min.get(), self.max.get(), v);
+            unsafe { SetMonitorBrightness(self.monitor.hPhysicalMonitor, target) != 0 }.then_some(())
+        };
+        let set_vcp_with_range = |min: u32, max: u32| {
+            let target = target_level(min, max, v);
+            unsafe { SetVCPFeature(self.monitor.hPhysicalMonitor, VCP_LUMINANCE, target) != 0 }.then_some(())
+        };
         self.said.set(None);
-        ask() || {
-            std::thread::sleep(DDC_PAUSE);
-            ask()
+        match self.way.get() {
+            DdcWay::HighLevel => {
+                if retry_ddc(set_high, pause).is_some() {
+                    return true;
+                }
+                // Read and validate the VCP range before sending a fallback write,
+                // so a different range never applies the wrong brightness level.
+                let Some((min, _, max)) = retry_ddc(|| read_vcp(&self.monitor).usable(), pause) else {
+                    return false;
+                };
+                if retry_ddc(|| set_vcp_with_range(min, max), pause).is_some() {
+                    self.way.set(DdcWay::Vcp);
+                    self.min.set(min);
+                    self.max.set(max);
+                    true
+                } else {
+                    false
+                }
+            }
+            DdcWay::Vcp => retry_ddc(|| set_vcp_with_range(self.min.get(), self.max.get()), pause).is_some(),
         }
     }
 }
@@ -287,14 +446,26 @@ fn should_look_again(chosen: Option<Screen>, looked: Option<std::time::Instant>,
     chosen.is_some() && looked.is_none_or(|t| now.saturating_duration_since(t) >= std::time::Duration::from_secs(LOOK_AGAIN_SECS))
 }
 
+/// A monitor that gave no answer is asked again after this long, once: it may
+/// only have been waking up (#413).
+const SECOND_CHANCE_MS: u64 = 60_000;
+
+/// A monitor that couldn't be used, since when (ms), and whether that is final
+/// while it stays connected.
+struct Failed<K> {
+    key: K,
+    at: u64,
+    done: bool,
+}
+
 /// Remembers which monitors answered DDC/CI and which failed, across
 /// `Display` instances (Quick Controls drops its service on close). A monitor
-/// that never supported DDC/CI is skipped while it stays connected: active
-/// adapters such as DP-to-VGA blank the screen on every failed
-/// `GetMonitorBrightness` query (#85).
+/// that never supported DDC/CI is skipped while it stays connected, after a
+/// second chance: active adapters such as DP-to-VGA blank the screen on every
+/// failed `GetMonitorBrightness` query (#85).
 struct DdcMemory<K> {
     worked: Vec<K>,
-    failed: Vec<K>,
+    failed: Vec<Failed<K>>,
 }
 
 impl<K> DdcMemory<K> {
@@ -304,18 +475,24 @@ impl<K> DdcMemory<K> {
 }
 
 impl<K: Clone + PartialEq> DdcMemory<K> {
-    fn probe<T>(&mut self, current: &[K], mut query: impl FnMut(&K) -> Vec<T>) -> Vec<T> {
+    /// `query` tells what was found, and whether the monitor answered at all:
+    /// one that did and can't be used won't change its mind.
+    fn probe<T>(&mut self, current: &[K], now_ms: u64, mut query: impl FnMut(&K) -> (Vec<T>, bool)) -> Vec<T> {
         self.worked.retain(|k| current.contains(k));
-        self.failed.retain(|k| current.contains(k));
+        self.failed.retain(|f| current.contains(&f.key));
         let mut out = Vec::new();
         for key in current {
-            if self.failed.contains(key) {
+            let before = self.failed.iter().position(|f| f.key == *key);
+            if before.is_some_and(|i| self.failed[i].done || now_ms.saturating_sub(self.failed[i].at) < SECOND_CHANCE_MS) {
                 continue;
             }
-            let found = query(key);
+            let (found, answered) = query(key);
+            if let Some(i) = before {
+                self.failed.remove(i);
+            }
             if found.is_empty() {
                 if !self.worked.contains(key) {
-                    self.failed.push(key.clone());
+                    self.failed.push(Failed { key: key.clone(), at: now_ms, done: answered || before.is_some() });
                 }
             } else {
                 if !self.worked.contains(key) {
@@ -399,7 +576,7 @@ fn write_ddc_failures(failures: &DdcFailures) -> std::io::Result<()> {
 
 static DDC_MEMORY: Mutex<Option<(DdcMemory<MonitorKey>, DdcFailures)>> = Mutex::new(None);
 
-fn probe_ddc_monitor(h: HMONITOR) -> (Vec<Ddc>, Option<bool>) {
+fn probe_ddc_monitor(h: HMONITOR, key: &MonitorKey) -> (Vec<Ddc>, Option<bool>) {
     let mut n = 0u32;
     if unsafe { GetNumberOfPhysicalMonitorsFromHMONITOR(h, &mut n) }.is_err() || n == 0 {
         return (Vec::new(), None);
@@ -410,12 +587,40 @@ fn probe_ddc_monitor(h: HMONITOR) -> (Vec<Ddc>, Option<bool>) {
     }
     let mut out = Vec::new();
     let mut answered = false;
-    for monitor in list {
-        let (mut min, mut cur, mut max) = (0u32, 0u32, 0u32);
-        let ok = unsafe { GetMonitorBrightness(monitor.hPhysicalMonitor, &mut min, &mut cur, &mut max) } != 0;
-        answered |= ok;
-        if let Some(v) = level(min, cur, max).filter(|_| ok) {
-            out.push(Ddc { monitor, min, max, said: Cell::new(Some(v)) });
+    for (idx, monitor) in list.into_iter().enumerate() {
+        if idx > 0 {
+            std::thread::sleep(DDC_PAUSE);
+        }
+        let pause = || std::thread::sleep(DDC_PAUSE);
+        // Issue only one high-level query per monitor during probing so active
+        // adapters that blank on each failed call (#85) are not triggered twice.
+        let high = read_high_level(&monitor);
+        answered |= high.answered();
+        let found = choose_ddc(
+            || high.usable(),
+            || {
+                pause();
+                retry_ddc(
+                    || {
+                        let reply = read_vcp(&monitor);
+                        answered |= reply.usable().is_some();
+                        reply.usable()
+                    },
+                    pause,
+                )
+            },
+        );
+        if let Some((way, (min, cur, max))) = found
+            && let Some(v) = level(min, cur, max)
+        {
+            out.push(Ddc {
+                target: DdcTarget { key: key.clone(), physical_index: idx },
+                monitor,
+                way: Cell::new(way),
+                min: Cell::new(min),
+                max: Cell::new(max),
+                said: Cell::new(Some(v)),
+            });
         } else {
             unsafe {
                 let _ = DestroyPhysicalMonitors(&[monitor]);
@@ -433,15 +638,16 @@ fn ddc_screens(connected: &[(HMONITOR, MonitorKey)]) -> Vec<Ddc> {
     let mut state = DDC_MEMORY.lock().unwrap_or_else(|e| e.into_inner());
     let (mem, failures) = state.get_or_insert_with(|| (DdcMemory::new(), read_ddc_failures()));
     let mut changed = false;
-    let found = mem.probe(&keys, |key| {
+    let now = unsafe { windows::Win32::System::SystemInformation::GetTickCount64() };
+    let found = mem.probe(&keys, now, |key| {
         if should_skip_ddc(failures, &key.device) {
-            return Vec::new();
+            return (Vec::new(), true);
         }
-        let (found, answered) = connected.iter().find(|(_, k)| k == key).map(|(h, _)| probe_ddc_monitor(*h)).unwrap_or_default();
+        let (found, answered) = connected.iter().find(|(_, k)| k == key).map(|(h, k)| probe_ddc_monitor(*h, k)).unwrap_or_default();
         if let Some(answered) = answered {
             changed |= remember_ddc_result(failures, &key.device, answered);
         }
-        found
+        (found, answered.unwrap_or(false))
     });
     if changed {
         let _ = write_ddc_failures(failures);
@@ -471,32 +677,32 @@ mod screen_tests {
         let mut mem = DdcMemory::new();
         let (hdmi, vga) = (1, 2);
         let mut queried = Vec::new();
-        let found = mem.probe(&[hdmi, vga], |&m| {
+        let found = mem.probe(&[hdmi, vga], 0, |&m| {
             queried.push(m);
-            if m == hdmi { vec!["hdmi"] } else { vec![] }
+            (if m == hdmi { vec!["hdmi"] } else { vec![] }, true)
         });
         assert_eq!(found, ["hdmi"]);
         assert_eq!(queried, [hdmi, vga]);
 
         // Reopening Quick Controls does not query the failing monitor again.
         queried.clear();
-        let found = mem.probe(&[hdmi, vga], |&m| {
+        let found = mem.probe(&[hdmi, vga], 10 * SECOND_CHANCE_MS, |&m| {
             queried.push(m);
-            if m == hdmi { vec!["hdmi"] } else { vec![] }
+            (if m == hdmi { vec!["hdmi"] } else { vec![] }, true)
         });
         assert_eq!(found, ["hdmi"]);
         assert_eq!(queried, [hdmi]);
 
         // Once disconnected, a later monitor on that slot is probed again.
         queried.clear();
-        let _ = mem.probe(&[hdmi], |&m| {
+        let _ = mem.probe(&[hdmi], 0, |&m| {
             queried.push(m);
-            vec!["hdmi"]
+            (vec!["hdmi"], true)
         });
         queried.clear();
-        let found = mem.probe(&[hdmi, vga], |&m| {
+        let found = mem.probe(&[hdmi, vga], 0, |&m| {
             queried.push(m);
-            vec![m]
+            (vec![m], true)
         });
         assert_eq!(found, [hdmi, vga]);
         assert_eq!(queried, [hdmi, vga]);
@@ -507,11 +713,11 @@ mod screen_tests {
         let mut mem = DdcMemory::new();
         let old = MonitorKey { handle: 2, device: "MONITOR\\OLD".into() };
         let new = MonitorKey { handle: 2, device: "MONITOR\\NEW".into() };
-        assert!(mem.probe(std::slice::from_ref(&old), |_| Vec::<&str>::new()).is_empty());
+        assert!(mem.probe(std::slice::from_ref(&old), 0, |_| (Vec::<&str>::new(), true)).is_empty());
         let mut probed = false;
-        let found = mem.probe(std::slice::from_ref(&new), |_| {
+        let found = mem.probe(std::slice::from_ref(&new), 0, |_| {
             probed = true;
-            vec!["ddc"]
+            (vec!["ddc"], true)
         });
         assert!(probed);
         assert_eq!(found, ["ddc"]);
@@ -520,16 +726,43 @@ mod screen_tests {
     #[test]
     fn a_previously_working_monitor_is_not_permanently_skipped_after_a_miss() {
         let mut mem = DdcMemory::new();
-        assert_eq!(mem.probe(&[1], |_| vec!["ok"]), ["ok"]);
+        assert_eq!(mem.probe(&[1], 0, |_| (vec!["ok"], true)), ["ok"]);
         // A transient miss (for instance waking from sleep) still retries next time.
-        assert!(mem.probe(&[1], |_| Vec::<&str>::new()).is_empty());
+        assert!(mem.probe(&[1], 0, |_| (Vec::<&str>::new(), false)).is_empty());
         let mut retried = false;
-        let found = mem.probe(&[1], |_| {
+        let found = mem.probe(&[1], 0, |_| {
             retried = true;
-            vec!["back"]
+            (vec!["back"], true)
         });
         assert!(retried);
         assert_eq!(found, ["back"]);
+    }
+
+    #[test]
+    fn a_monitor_that_gave_no_answer_gets_one_more_chance_a_minute_later() {
+        // How often it is asked, looked for at these times (s).
+        let asked = |times: &[u64], answers: &[(bool, bool)]| {
+            let (mut mem, mut n) = (DdcMemory::new(), 0);
+            let found: Vec<bool> = times
+                .iter()
+                .map(|s| {
+                    !mem.probe(&[1], s * 1000, |_| {
+                        let (works, answered) = answers[n];
+                        n += 1;
+                        (if works { vec!["it"] } else { vec![] }, answered)
+                    })
+                    .is_empty()
+                })
+                .collect();
+            (n, found)
+        };
+        let (no, yes, useless) = ((false, false), (true, true), (false, true));
+        // Waking up the first time: there the second.
+        assert_eq!(asked(&[0, 30, 61, 62], &[no, yes, yes]), (3, vec![false, false, true, true]));
+        // Silent twice: left alone, for the sake of adapters that blank (#85).
+        assert_eq!(asked(&[0, 61, 200, 9000], &[no, no]), (2, vec![false; 4]));
+        // It answered, but has no brightness: once is enough.
+        assert_eq!(asked(&[0, 61, 9000], &[useless]), (1, vec![false; 3]));
     }
 
     #[test]
@@ -596,11 +829,79 @@ mod screen_tests {
     #[test]
     fn a_monitor_is_not_asked_again_right_after_it_was_found() {
         // This handle is no monitor: asked, it fails as a busy one does (#273).
-        let found = |v| Ddc { monitor: PHYSICAL_MONITOR { hPhysicalMonitor: HANDLE(0xFFFF as *mut _), ..Default::default() }, min: 0, max: 100, said: Cell::new(Some(v)) };
-        let d = Display { wmi: None, built_in: false, ddc: vec![found(0.3), found(0.7)], chosen: Some(Screen::External(1)), monitors: Vec::new(), looked: None };
+        let found = |v, id: &str| Ddc {
+            target: DdcTarget { key: MonitorKey { handle: 1, device: id.into() }, physical_index: 0 },
+            monitor: PHYSICAL_MONITOR { hPhysicalMonitor: HANDLE(0xFFFF as *mut _), ..Default::default() },
+            way: Cell::new(DdcWay::HighLevel),
+            min: Cell::new(0),
+            max: Cell::new(100),
+            said: Cell::new(Some(v)),
+        };
+        let d = Display {
+            wmi: None,
+            built_in: false,
+            ddc: vec![found(0.3, "A"), found(0.7, "B")],
+            chosen: Some(Screen::External(1)),
+            chosen_key: Some(DdcTarget { key: MonitorKey { handle: 1, device: "B".into() }, physical_index: 0 }),
+            monitors: Vec::new(),
+            looked: None,
+        };
         assert_eq!(d.brightness(), Some(0.7));
         // From then on it is asked.
         assert_eq!(d.brightness(), None);
+    }
+
+    #[test]
+    fn an_unusable_reply_still_counts_as_an_answer() {
+        assert!(!ProbeReply::NoReply.answered());
+        assert!(ProbeReply::Unusable.answered());
+        assert_eq!(ProbeReply::Unusable.usable(), None);
+        assert!(ProbeReply::Usable(0, 50, 100).answered());
+        assert_eq!(ProbeReply::Usable(0, 50, 100).usable(), Some((0, 50, 100)));
+    }
+
+    #[test]
+    fn recovery_refuses_to_replay_a_write_onto_another_monitor() {
+        let a = DdcTarget { key: MonitorKey { handle: 1, device: "MONITOR\\A".into() }, physical_index: 0 };
+        let a_sibling = DdcTarget { key: MonitorKey { handle: 1, device: "MONITOR\\A".into() }, physical_index: 1 };
+        let b = DdcTarget { key: MonitorKey { handle: 2, device: "MONITOR\\B".into() }, physical_index: 0 };
+        assert!(same_target((Some(false), Some(a.clone())), (Some(false), Some(a.clone()))));
+        assert!(!same_target((Some(false), Some(a.clone())), (Some(false), Some(a_sibling))));
+        assert!(!same_target((Some(false), Some(a)), (Some(false), Some(b))));
+        assert!(same_target((Some(true), None), (Some(true), None)));
+        assert!(!same_target((Some(true), None), (Some(false), None)));
+        assert!(!same_target((None, None), (None, None)));
+    }
+
+    #[test]
+    fn target_level_scales_against_the_active_range() {
+        assert_eq!(target_level(0, 100, 0.5), 50);
+        assert_eq!(target_level(0, 200, 0.5), 100);
+        assert_eq!(target_level(20, 120, 0.25), 45);
+    }
+
+    #[test]
+    fn a_ddc_query_retries_once_after_a_pause() {
+        let mut tries = 0;
+        let mut pauses = 0;
+        let got = retry_ddc(
+            || {
+                tries += 1;
+                (tries == 2).then_some(42)
+            },
+            || pauses += 1,
+        );
+        assert_eq!((got, tries, pauses), (Some(42), 2, 1));
+    }
+
+    #[test]
+    fn vcp_luminance_is_used_when_high_level_brightness_fails() {
+        let got = choose_ddc(|| Some((0, 50, 100)), || panic!("vcp should not run"));
+        assert_eq!(got, Some((DdcWay::HighLevel, (0, 50, 100))));
+        let got = choose_ddc(|| None, || Some((0, 75, 100)));
+        assert_eq!(got, Some((DdcWay::Vcp, (0, 75, 100))));
+        let got = choose_ddc(|| None::<(u32, u32, u32)>, || None);
+        assert_eq!(got, None);
     }
 
     #[test]
@@ -614,5 +915,17 @@ mod screen_tests {
         assert!(!should_look_again(Some(Screen::External(0)), Some(recent), now));
         assert!(should_look_again(Some(Screen::External(0)), Some(old), now));
     }
-}
 
+    #[test]
+    #[ignore = "reads this PC's screens"]
+    fn live_the_screens_say_their_brightness() {
+        unsafe {
+            let _ = windows::Win32::System::Com::CoInitializeEx(None, windows::Win32::System::Com::COINIT_MULTITHREADED);
+        }
+        let mut d = Display::new();
+        println!("{:?}, chosen {:?}: {:?}", d.screens(), d.chosen(), d.brightness());
+        let first = d.brightness().expect("a screen that says its brightness");
+        assert!((0.0..=1.0).contains(&first));
+        assert_eq!(d.look_again(), Some(first));
+    }
+}

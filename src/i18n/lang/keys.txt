@@ -2,6 +2,10 @@
 +{} more
 0 min
 1 event
+1 year
+2 weeks
+2 years
+3 months
 7 days
 A note before events
 A note before the new and full moon
@@ -39,6 +43,7 @@ Assistants
 Auto
 Auto-hide
 Automatic
+Back
 Background
 Backup
 Battery opens
@@ -76,6 +81,8 @@ Clear sky
 Clear unpinned?
 Clear?
 Click
+Click here to give it a star on GitHub
+Click here to rate it in the Microsoft Store
 Click one to show or hide it in the AI tab
 Click to add
 Clicking an item also pastes it where you were typing
@@ -99,6 +106,7 @@ Cloudy
 Color filters
 Colors
 Colours of the island
+Compact status icons
 Connect
 Connected
 Connected, secured
@@ -121,6 +129,7 @@ Ctrl+Print Screen
 Ctrl+Shift+S
 Ctrl+Shift+Space
 Ctrl+Space
+Cut
 DISK
 Daily
 Data & about
@@ -138,6 +147,8 @@ Disconnect
 Disconnected
 Disk Management
 Display
+Do not disturb
+Do you like GenDock?
 Down and up beside the icon, every second
 Drag all
 Drag over an area, or click a window  ·  Enter takes everything  ·  Esc
@@ -148,6 +159,7 @@ Drop files here
 Drop pictures, videos or documents here
 Duplicate
 Dynamic Island and dock
+Empty Recycle Bin
 Empty pill
 End
 End task
@@ -157,6 +169,7 @@ Environment variables
 Events from the calendars you use
 Every screen
 Every year on {} of the lunar calendar
+Everything that changed in each version
 Exchange rates
 Export
 Extend
@@ -235,6 +248,7 @@ How thick the line is over maximised windows
 IME mode
 Icon size
 Icon zoom
+Icons by the clock
 Icons grow under the pointer
 Icons on a side dock
 Images
@@ -265,6 +279,7 @@ Keep on the shelf
 Keep password copies
 Keep pill
 Keep room for the island
+Keep screen time
 Keep what you copy
 Keeps the clock pill visible even when a fullscreen app is open
 Kept in the Tools tab
@@ -275,10 +290,12 @@ Last: {}
 Last: {} · {}
 Left
 Length
+Less space between the status icons, without smaller icons
 LibreOffice couldn't convert that file
 LibreOffice isn't there any more
 LibreOffice took too long
 Light
+Light under the pointer
 Line on Show desktop
 Links
 Live captions
@@ -309,12 +326,14 @@ Microphone in use
 Microphone is muted
 Microphone mute
 Microphone on the dock
+Middle-click closes an app
 Minimal
 Mirror Windows notifications in the island
 Mobile hotspot
 Mobile hotspot isn't available on this connection
 Mono
 Mono audio
+Month
 More Bluetooth settings
 More Wi-Fi settings
 More accessibility settings
@@ -351,6 +370,7 @@ Night light can't be changed on this Windows build
 No AI apps found on this PC.
 No Wi-Fi adapter
 No answer this time
+No app has an icon there now.
 No app is playing sound
 No app matches
 No lyrics for this track
@@ -398,11 +418,13 @@ Notifications: set up
 Ocean
 Of the words in the island, the dock and Settings
 Off
+Off: it opens a new window, as on Windows' taskbar
 Off: nothing is counted. It never leaves your PC.
 Off: the Windows key still opens Start
 Office couldn't be started
 Office couldn't convert that file
 Office took too long
+Older days go at the next start or the next day
 On
 On GitHub, every hour; they are installed when you say so
 On the closed island, between the cover and the bars
@@ -432,12 +454,14 @@ Open {}
 Opens Windows' search
 Opens or closes the island from any app
 Opens the Search tab from any app
+Opens with a click; drop files on it to delete them
 Or copy a website's link or a program's path, then press Paste link.
 Other screen
 Over maximised windows
 PC screen only
 Paired
 Partly cloudy
+Paste
 Paste link
 Paste on click
 Pause notch
@@ -475,6 +499,7 @@ Rain
 Ready to paste; each one is saved in your Screenshots folder too
 Recent
 Recovery
+Recycle Bin
 Reminder
 Remote Desktop
 Remove
@@ -488,6 +513,7 @@ Restore and restart
 Right
 Rose
 Same as Windows
+Same as before
 Saved as {}
 Saved just now
 Saved {} ago
@@ -507,6 +533,7 @@ Search on the dock
 Search the web for “{}”
 Second screen only
 Secured
+Select all
 Set up
 Setting up
 Settings
@@ -582,6 +609,7 @@ That kind of file can't be converted
 That link gives a web page, not a calendar: copy the secret (iCal) address.
 That picture couldn't be written
 That time is over
+The AI apps on this PC are all in the AI tab.
 The AI tab is full: hide one to add another.
 The Windows logo in your accent colour, or in Windows' blue
 The backup couldn't be restored. Nothing was changed.
@@ -591,6 +619,7 @@ The closed island stays a thin line; hover it to see the music
 The day before the 1st and 15th of each lunar month
 The dock sits in the middle of this edge
 The last ones show here
+The light square behind the icon you point at
 The link didn't answer: check the internet connection, or copy it again.
 The notch already shows the time when nothing is playing
 The one playing
@@ -624,6 +653,7 @@ This is the newest
 This needs Microsoft Office or LibreOffice
 This replaces your settings, notes, tasks and reminders.
 Thunderstorm
+Ticked ones stay on the dock, the others go under ^
 Time's up
 Timer
 To drag out again anywhere
@@ -644,6 +674,7 @@ Try another word, or another tab
 Turn auto-hide off
 Turn auto-hide on
 Turn off an app's banners in Windows to see it only here
+Turn on GenDock's taskbar to choose them here.
 Turn on location for desktop apps to see networks
 Turn on the color filter shortcut in Settings once
 Type your town to see it here
@@ -681,6 +712,7 @@ Weekday
 What drops down from the island
 What the closed island shows
 What you copy, kept for later
+What's new
 Whatever you start shows up here
 When a network connects or disconnects
 When nothing is playing
@@ -737,6 +769,7 @@ Without it, the strip lights up only under the pointer
 Working on it…
 Write something down…
 W{}
+Year
 Yesterday
 You're all caught up
 Your calendars
@@ -774,6 +807,8 @@ under 1 min
 {} spreadsheets
 {} videos
 {} — {} windows
+{}% less
+{}% more
 {}, feels like {}
 {}: open the island and click Update
 {}d

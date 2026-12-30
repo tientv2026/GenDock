@@ -80,6 +80,8 @@ Clear all?	לנקות הכול?
 Clear sky	שמיים בהירים
 Clear unpinned?	לנקות את מה שלא הוצמד?
 Clear?	לנקות?
+Click here to give it a star on GitHub	לחצו כאן כדי לתת לו כוכב ב-GitHub
+Click here to rate it in the Microsoft Store	לחצו כאן כדי לדרג ב-Microsoft Store
 Click one to show or hide it in the AI tab	לחץ על אחד כדי להציג או להסתיר אותו בכרטיסיית הבינה המלאכותית
 Click to add	לחץ כדי להוסיף
 Clicking an item also pastes it where you were typing	לחיצה על פריט גם מדביקה אותו במקום שבו הקלדת
@@ -125,6 +127,7 @@ Ctrl+Print Screen	Ctrl+Print Screen
 Ctrl+Shift+S	Ctrl+Shift+S
 Ctrl+Shift+Space	Ctrl+Shift+רווח
 Ctrl+Space	Ctrl+רווח
+Cut	גזור
 DISK	דיסק
 Daily	יומי
 Data & about	נתונים ואודות
@@ -140,6 +143,7 @@ Disconnect	התנתק
 Disconnected	מנותק
 Disk Management	ניהול דיסקים
 Display	תצוגה
+Do you like GenDock?	אוהבים את GenDock?
 Down and up beside the icon, every second	הורדה והעלאה ליד הסמל, בכל שנייה
 Drag all	גרור הכול
 Drag over an area, or click a window  ·  Enter takes everything  ·  Esc	גרור על אזור או לחץ על חלון  ·  Enter מצלם הכול  ·  Esc
@@ -150,6 +154,7 @@ Drop files here	שחרר קבצים כאן
 Drop pictures, videos or documents here	שחרר כאן תמונות, סרטונים או מסמכים
 Duplicate	שכפל
 Dynamic Island and dock	אי דינמי ותחנת עגינה
+Empty Recycle Bin	רוקן את סל המיחזור
 Empty pill	גלולה ריקה
 End	סיים
 End task	סיים משימה
@@ -287,6 +292,7 @@ Microphone in use	המיקרופון בשימוש
 Microphone is muted	המיקרופון מושתק
 Microphone mute	השתקת מיקרופון
 Microphone on the dock	מיקרופון בתחנת העגינה
+Middle-click closes an app	לחיצה אמצעית סוגרת יישום
 Minimal	מינימליסטי
 Mirror Windows notifications in the island	שיקוף הודעות Windows באי
 Mobile hotspot	נקודה חמה לנייד
@@ -327,6 +333,9 @@ Next: {}	הבא: {}
 Night light	אור לילה
 Night light can't be changed on this Windows build	לא ניתן לשנות את אור הלילה בגרסת Windows זו
 No AI apps found on this PC.	לא נמצאו יישומי בינה מלאכותית במחשב זה.
+Paste	הדבק
+Select all	בחר הכול
+The AI apps on this PC are all in the AI tab.	כל יישומי הבינה המלאכותית במחשב זה כבר נמצאים בכרטיסיית הבינה המלאכותית.
 No Wi-Fi adapter	אין מתאם Wi-Fi
 No app is playing sound	אף יישום לא משמיע קול
 No app matches	אין יישום מתאים
@@ -376,6 +385,7 @@ Ocean	אוקיינוס
 Of the words in the island, the dock and Settings	של המילים באי, בתחנת העגינה ובהגדרות
 Off	כבוי
 Off: nothing is counted. It never leaves your PC.	כבוי: שום דבר לא נספר. המידע לעולם לא יוצא מהמחשב שלך.
+Off: it opens a new window, as on Windows' taskbar	כבוי: היא פותחת חלון חדש, כמו בשורת המשימות של Windows
 Off: the Windows key still opens Start	כבוי: מקש Windows ממשיך לפתוח את התחל
 Office couldn't be started	לא ניתן היה להפעיל את Office
 Office couldn't convert that file	Office לא הצליח להמיר את הקובץ
@@ -408,6 +418,7 @@ Open {}	פתח את {}
 Opens or closes the island from any app	פותח או סוגר את האי מכל אפליקציה
 Opens Windows' search	פותח את החיפוש של Windows
 Opens the Search tab from any app	פותח את כרטיסיית החיפוש מכל יישום
+Opens with a click; drop files on it to delete them	נפתח בלחיצה; גררו אליו קבצים כדי למחוק אותם
 Or copy a website's link or a program's path, then press Paste link.	או העתק קישור לאתר או נתיב של תוכנה, ולאחר מכן לחץ על "הדבק קישור".
 Over maximised windows	מעל חלונות מוגדלים
 PC screen only	מסך המחשב בלבד
@@ -458,6 +469,7 @@ Rain	גשם
 Ready to paste; each one is saved in your Screenshots folder too	מוכן להדבקה; כל אחד נשמר גם בתיקיית צילומי המסך שלך
 Recent	אחרונים
 Recovery	שחזור
+Recycle Bin	סל המיחזור
 Reminder	תזכורת
 Remote Desktop	שולחן עבודה מרוחק
 Remove	הסר
@@ -608,6 +620,10 @@ Top	למעלה
 Touchpad	משטח מגע
 Town or city	יישוב או עיר
 Tray icons	סמלים במגש המערכת
+Icons by the clock	סמלים ליד השעון
+Ticked ones stay on the dock, the others go under ^	המסומנים נשארים בתחנת העגינה, השאר עוברים אל מתחת ל-^
+No app has an icon there now.	לאף יישום אין שם סמל כרגע.
+Turn on GenDock's taskbar to choose them here.	הפעל את שורת המשימות של GenDock כדי לבחור אותם כאן.
 Troubleshoot	פתרון בעיות
 Try again	נסה שוב
 Try another word, or another tab	נסה מילה אחרת, או כרטיסייה אחרת
@@ -771,6 +787,25 @@ This replaces your settings, notes, tasks and reminders.	הפעולה מחליפ
 The backup couldn't be saved.	לא ניתן היה לשמור את הגיבוי.
 This is no GenDock backup, or it is damaged.	זה אינו גיבוי של GenDock, או שהוא פגום.
 The backup couldn't be restored. Nothing was changed.	לא ניתן היה לשחזר את הגיבוי. דבר לא השתנה.
+What's new	מה חדש
+Everything that changed in each version	כל מה שהשתנה בכל גרסה
+Back	חזרה
+Light under the pointer	אור מתחת למצביע
+The light square behind the icon you point at	הריבוע הבהיר מאחורי הסמל שמצביעים עליו
+Do not disturb	נא לא להפריע
+Month	חודש
+Year	שנה
+{}% less	{}% פחות
+{}% more	{}% יותר
+Same as before	כמו קודם
+Keep screen time	שמירת זמן המסך
+Older days go at the next start or the next day	ימים ישנים יותר נמחקים בהפעלה הבאה או למחרת
+2 weeks	שבועיים
+3 months	3 חודשים
+1 year	שנה
+2 years	שנתיים
+Compact status icons	סמלי מצב קומפקטיים
+Less space between the status icons, without smaller icons	פחות רווח בין סמלי המצב בלי להקטין אותם
 
 # GenDock
 Every year on {} of the lunar calendar	בכל שנה ב-{} בלוח הירחי

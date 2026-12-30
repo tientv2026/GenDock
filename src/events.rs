@@ -43,6 +43,10 @@ pub const WM_APP_NET: u32 = WM_APP + 14;
 pub const WM_APP_FRAME: u32 = WM_APP + 15;
 /// Drawing failed because the graphics device is gone (#189).
 pub const WM_APP_GPU_LOST: u32 = WM_APP + 16;
+/// Something came into the Recycle Bin or left it (#364).
+pub const WM_APP_BIN: u32 = WM_APP + 17;
+/// Whether the Recycle Bin has anything in it (wParam).
+pub const WM_APP_BIN_FULL: u32 = WM_APP + 18;
 
 #[derive(Debug)]
 pub enum AppEvent {
@@ -89,6 +93,8 @@ pub enum AppEvent {
     DailyWallpaper,
     /// A task manager sample (only while the task manager panel is open).
     TaskSample(crate::taskmgr::sampler::SystemSample),
+    /// Read for the Screen time tab.
+    ScreenTime(crate::screentime::News),
     /// The Windows clipboard changed (read it on the UI thread).
     ClipboardChanged,
     /// Every notification Windows currently holds.

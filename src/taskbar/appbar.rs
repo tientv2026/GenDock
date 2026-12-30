@@ -7,6 +7,7 @@ use windows::Win32::UI::Shell::{ABE_BOTTOM, ABE_LEFT, ABE_RIGHT, ABE_TOP, ABM_NE
 use super::geometry::Side;
 use crate::events::WM_APP_APPBAR;
 use crate::layout::RectI;
+use crate::log;
 
 /// What to tell Windows about one dock.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -64,11 +65,13 @@ pub fn apply(hwnd: HWND, side: Side, held: Option<RectI>, want: Option<RectI>) -
         Step::Hold { strip, new } => {
             let mut d = data(hwnd, side, strip);
             if new && unsafe { SHAppBarMessage(ABM_NEW, &mut d) } == 0 {
+                log::debug("taskbar: Windows refused the dock as an app bar");
                 return None;
             }
             // The strip is the dock's own, so Windows' answer isn't used to
             // move it; the work area follows what is sent.
-            unsafe { SHAppBarMessage(ABM_SETPOS, &mut d) };
+            let answer = unsafe { SHAppBarMessage(ABM_SETPOS, &mut d) };
+            log::debug(&format!("taskbar: app bar holds {strip:?} (new {new}, answer {answer}, given {}..{})", d.rc.top, d.rc.bottom));
             Some(strip)
         }
     }

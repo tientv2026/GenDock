@@ -2,6 +2,7 @@
 
 use std::io;
 use std::path::Path;
+use std::thread::JoinHandle;
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -44,25 +45,63 @@ fn sealed(bytes: &[u8]) -> Option<Vec<u8>> {
 /// What is in `file`; the default when there is none. One that can't be
 /// understood is put aside as ".bad", not written over.
 pub fn load<T: DeserializeOwned + Default>(file: &Path) -> T {
-    let bytes = match read(file) {
-        Ok(b) => b,
-        Err(e) => {
-            if e.kind() != io::ErrorKind::NotFound {
-                log::debug(&format!("reading {} failed: {e}", file.display()));
-                let _ = std::fs::copy(file, file.with_extension("bad"));
-            }
-            return T::default();
-        }
-    };
-    serde_json::from_slice(&bytes).unwrap_or_else(|e| {
-        log::debug(&format!("{} is damaged: {e}", file.display()));
-        let _ = std::fs::rename(file, file.with_extension("bad"));
+    try_load(file).unwrap_or_else(|e| {
+        log::debug(&format!("reading {} failed: {e}", file.display()));
+        let _ = if is_damaged(&e) { put_aside(file) } else { std::fs::copy(file, file.with_extension("bad")).map(|_| ()) };
         T::default()
     })
 }
 
+/// The same, but one that can't be read or understood is an error, and stays
+/// as it is.
+pub fn try_load<T: DeserializeOwned + Default>(file: &Path) -> io::Result<T> {
+    match read(file) {
+        Ok(bytes) => serde_json::from_slice(&bytes).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e)),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(T::default()),
+        Err(e) => Err(e),
+    }
+}
+
+/// Whether `try_load` could read the file, but not understand it.
+pub fn is_damaged(e: &io::Error) -> bool {
+    e.kind() == io::ErrorKind::InvalidData
+}
+
+pub fn put_aside(file: &Path) -> io::Result<()> {
+    std::fs::rename(file, file.with_extension("bad"))
+}
+
 pub fn save<T: Serialize>(file: &Path, v: &T) -> io::Result<()> {
     write(file, serde_json::to_vec(v)?)
+}
+
+/// Saves away from the UI thread, one at a time: with a slow disk, or a virus
+/// scanner that looks at every file, what is typed would wait for it (#395).
+#[derive(Default)]
+pub struct Saver(Option<JoinHandle<io::Result<()>>>);
+
+impl Saver {
+    /// The last one isn't done yet.
+    pub fn busy(&self) -> bool {
+        self.0.as_ref().is_some_and(|s| !s.is_finished())
+    }
+
+    /// Starts `save`; one still going is waited for.
+    pub fn start(&mut self, save: impl FnOnce() -> io::Result<()> + Send + 'static) -> io::Result<()> {
+        let before = self.wait();
+        self.0 = Some(std::thread::Builder::new().name("save".into()).spawn(save)?);
+        before
+    }
+
+    /// How the last one went, once: fine while it is still going.
+    pub fn result(&mut self) -> io::Result<()> {
+        if self.busy() { Ok(()) } else { self.wait() }
+    }
+
+    /// The same, after waiting for it.
+    pub fn wait(&mut self) -> io::Result<()> {
+        self.0.take().map_or(Ok(()), |s| s.join().unwrap_or_else(|_| Err(io::Error::other("saving stopped"))))
+    }
 }
 
 #[cfg(test)]
@@ -81,6 +120,18 @@ mod tests {
         assert!(!String::from_utf8_lossy(&std::fs::read(&file).unwrap()).contains("secret"));
         assert_eq!(load::<Vec<String>>(&file), ["secret"]);
         std::fs::remove_file(&file).unwrap();
+    }
+
+    #[test]
+    fn a_saver_doesnt_hold_up_its_caller_and_tells_once_how_it_went() {
+        let (go, wait) = std::sync::mpsc::channel::<()>();
+        let mut s = Saver::default();
+        assert!(!s.busy() && s.wait().is_ok(), "nothing to save yet");
+        s.start(move || wait.recv().map_err(io::Error::other)).unwrap();
+        assert!(s.busy() && s.result().is_ok(), "still going");
+        drop(go);
+        assert!(s.wait().is_err());
+        assert!(!s.busy() && s.result().is_ok(), "told already");
     }
 
     #[test]

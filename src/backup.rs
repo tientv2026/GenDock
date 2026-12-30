@@ -1,6 +1,7 @@
 //! A backup in one file (#154): the settings, notes, tasks and reminders.
 //! Left out: the clipboard's history, screen time and the calendars' links,
-//! which only this Windows account can read.
+//! which only this Windows account can read. Screen time is never kept for
+//! less than before.
 //!
 //! Restoring never writes over files that are in use. The file is checked
 //! whole, what is there now is copied to `before-restore`, and the backup
@@ -21,9 +22,12 @@ use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
 use windows::Win32::UI::Shell::{FOS_FORCEFILESYSTEM, FileOpenDialog, FileSaveDialog, IFileDialog, SIGDN_FILESYSPATH};
 use windows::core::{HSTRING, w};
 
+use crate::calendar::dates::Day;
 use crate::calendar::remind::Reminder;
 use crate::config::data_dir;
 use crate::notes::Note;
+use crate::screentime::watch::has_older;
+use crate::settings::edit::{set_value, toml_string};
 use crate::todo::Todo;
 use crate::{kept, log};
 
@@ -36,6 +40,8 @@ const SETTINGS: &str = "config.toml";
 const NOTES: &str = "notes.json";
 const TASKS: &str = "todos.json";
 const REMINDERS: &str = "reminders.json";
+/// Not in a backup, but its settings say how long this is kept.
+const SCREEN_TIME: &str = "screentime.json";
 const FILES: [&str; 4] = [SETTINGS, NOTES, TASKS, REMINDERS];
 
 /// The backup that waits for the next start.
@@ -195,18 +201,45 @@ fn copy_or_remove(from: &Path, to: &Path) -> io::Result<()> {
     if from.exists() { std::fs::copy(from, to).map(drop) } else { gone(std::fs::remove_file(to)) }
 }
 
+/// The backup's settings, with screen time kept no shorter than now: it isn't
+/// in the backup, and days that go don't come back.
+fn settings_for(dir: &Path, backup: &str) -> io::Result<String> {
+    // With a mistake in it, the longest: what was chosen isn't known.
+    let (now, _, mistake) = crate::app::load_config(&dir.join(SETTINGS));
+    let keep = now.screentime.keep;
+    let Ok(mut want) = crate::config::parse(backup) else { return Ok(backup.into()) };
+    // Nobody gets a longer time by a mistake when there are no older days.
+    if want.screentime.keep.days() >= keep.days() || (mistake.is_some() && !has_older(&dir.join(SCREEN_TIME), Day::today().number())) {
+        return Ok(backup.into());
+    }
+    want.screentime.keep = keep;
+    let text = set_value(backup, "screentime", "keep", &toml_string(keep.name()));
+    if crate::config::parse(&text) == Ok(want) {
+        return Ok(text);
+    }
+    // Written in another way by hand, another place was changed, or the table
+    // is in it twice now. Written anew it loses its comments, but no setting.
+    let mut all: toml::Table = toml::from_str(backup).map_err(io::Error::other)?;
+    if let toml::Value::Table(t) = all.entry("screentime").or_insert_with(|| toml::Table::new().into()) {
+        t.insert("keep".into(), keep.name().into());
+    }
+    Ok(all.to_string())
+}
+
 fn put(dir: &Path, b: &Backup) -> io::Result<()> {
+    let settings = settings_for(dir, &b.settings)?;
     kept::save(&dir.join(NOTES), &b.notes)?;
     kept::save(&dir.join(TASKS), &b.tasks)?;
     kept::save(&dir.join(REMINDERS), &b.reminders)?;
-    kept::write_plain(&dir.join(SETTINGS), b.settings.as_bytes())
+    kept::write_plain(&dir.join(SETTINGS), settings.as_bytes())
 }
 
-/// At the start: puts a waiting backup in place. True when there was one.
-pub fn finish() -> bool {
-    finish_in(&data_dir())
+/// At the start: puts a waiting backup in place.
+pub fn finish() {
+    finish_in(&data_dir());
 }
 
+/// True when there was one.
 fn finish_in(dir: &Path) -> bool {
     let file = dir.join(WAITING);
     if !file.exists() {
@@ -380,6 +413,42 @@ mod tests {
         assert_eq!(collect(&b).unwrap().notes[0].text, "new");
         assert_eq!(collect(&b.join(BEFORE).join("1")).unwrap().notes[0].text, "old");
         [a, b].iter().for_each(|d| std::fs::remove_dir_all(d).unwrap());
+    }
+
+    #[test]
+    fn a_restore_never_shortens_how_long_screen_time_is_kept() {
+        let (old, d) = (folder("keep-old"), folder("keep-now"));
+        let restored = |backup: &str, now: &str| {
+            fill(&old, backup, "new");
+            fill(&d, now, "old");
+            stage(&d, collect(&old).unwrap(), NOBODY).unwrap();
+            let done = finish_in(&d);
+            (done, std::fs::read_to_string(d.join(SETTINGS)).unwrap())
+        };
+        let (year, two) = ("[screentime]\nkeep = \"1 year\"\n", "[screentime]\nkeep = \"2 years\"\n");
+        assert_eq!(restored("# mine\ntheme = \"black\"\n", year), (true, format!("# mine\ntheme = \"black\"\n\n{year}")));
+        assert_eq!(restored(year, two), (true, two.into()));
+        assert_eq!(restored(two, year), (true, two.into()), "the backup's is longer");
+        // A mistake now: what was chosen isn't known, but older days show it was longer.
+        let mistake = "[screentime]\nkeep = \"1 year\"\nno_such_key = 1\n";
+        assert_eq!(restored("", mistake), (true, String::new()));
+        // They may be among the last days, too.
+        std::fs::write(d.join(SCREEN_TIME), "{").unwrap();
+        assert_eq!(restored("", mistake), (true, two.into()));
+        std::fs::remove_file(d.join(SCREEN_TIME)).unwrap();
+        std::fs::write(d.join("screentime-older.json"), "{}").unwrap();
+        assert_eq!(restored("", mistake), (true, two.into()));
+        // Written by hand so that the key can't be changed in its place.
+        for by_hand in ["screentime = { keep = \"3 months\" }", "screentime.keep = \"3 months\"", "\u{feff}[screentime]\nkeep = \"3 months\"", ""] {
+            // A text that looks like it, too.
+            let whole = format!("{by_hand}\n[general]\nlanguage = \"de\"\nfixed_monitor = '''\n[screentime]\nkeep = \"3 months\"\n'''\n[island]\nhover_delay_ms = 400\n");
+            let mut want = crate::config::parse(&whole).unwrap();
+            want.screentime.keep = crate::config::KeepTime::OneYear;
+            let (done, text) = restored(&whole, year);
+            assert!(done, "{by_hand}");
+            assert_eq!(crate::config::parse(&text), Ok(want), "{text}");
+        }
+        [old, d].iter().for_each(|d| std::fs::remove_dir_all(d).unwrap());
     }
 
     #[test]

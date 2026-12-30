@@ -48,9 +48,14 @@ Bottom	아래쪽
 Brightness	밝기
 Built-in screen	내장 화면
 Click	클릭
+Click here to give it a star on GitHub	여기를 클릭해 GitHub에서 별을 눌러 주세요
+Click here to rate it in the Microsoft Store	여기를 클릭해 Microsoft Store에서 평가해 주세요
 Ctrl+Shift+Space	Ctrl+Shift+Space
+Cut	잘라내기
 Device Manager	장치 관리자
 Disk Management	디스크 관리
+Do you like GenDock?	GenDock가 마음에 드시나요?
+Empty Recycle Bin	휴지통 비우기
 Environment variables	환경 변수
 Group Policy	그룹 정책
 Hover	마우스 올리기
@@ -59,9 +64,12 @@ Network connections	네트워크 연결
 Open island	아일랜드 열기
 Open island key	아일랜드 열기 키
 Opens or closes the island from any app	어떤 앱에서든 아일랜드를 열거나 닫습니다
+Opens with a click; drop files on it to delete them	클릭하면 열리고, 파일을 끌어다 놓으면 삭제됩니다
+Paste	붙여넣기
 Point at the closed island, or click it	닫힌 아일랜드에 마우스를 올리거나 클릭하세요
 Power plans	전원 관리 옵션
 Programs and Features	프로그램 및 기능
+Recycle Bin	휴지통
 Screen {}	화면 {}
 Brightness can't be changed on this screen	이 화면에서는 밝기를 변경할 수 없습니다
 Busy	바쁨
@@ -264,6 +272,7 @@ Microphone in use	마이크 사용 중
 Microphone is muted	마이크 음소거됨
 Microphone mute	마이크 음소거
 Microphone on the dock	독에 마이크 표시
+Middle-click closes an app	가운데 클릭으로 앱 닫기
 Minimal	미니멀
 Mirror Windows notifications in the island	아일랜드에 Windows 알림 표시
 Mobile hotspot	모바일 핫스팟
@@ -436,6 +445,7 @@ Search on the dock	독에 검색 표시
 Search the web for “{}”	웹에서 “{}” 검색
 Second screen only	두 번째 화면만
 Secured	보안
+Select all	모두 선택
 Set up	설정
 Setting up	설정 중
 Settings	설정
@@ -721,6 +731,7 @@ Click to add	클릭하여 추가
 It is in the AI tab already.	이미 AI 탭에 있는 어시스턴트입니다.
 Looking for apps on this PC…	이 PC에서 앱을 찾는 중…
 No AI apps found on this PC.	이 PC에서 AI 앱을 찾지 못했습니다.
+The AI apps on this PC are all in the AI tab.	이 PC의 AI 앱이 모두 이미 AI 탭에 있습니다.
 Nothing to do	할 일이 없습니다
 Or copy a website's link or a program's path, then press Paste link.	또는 웹사이트 링크나 프로그램 경로를 복사한 다음 링크 붙여넣기를 누르세요.
 Other screen	다른 화면
@@ -736,6 +747,7 @@ Pop up when Windows' banners are off	Windows 알림 배너를 꺼도 팝업 표�
 Turn off an app's banners in Windows to see it only here	아일랜드에서만 알림을 보려면 Windows에서 해당 앱의 알림 배너를 끄세요
 Support GenDock	GenDock 후원하기
 Start on the dock	독에 시작 단추
+Off: it opens a new window, as on Windows' taskbar	끄기: Windows 작업 표시줄처럼 새 창을 엽니다
 Off: the Windows key still opens Start	끄기: Windows 키로 계속 시작을 열 수 있습니다
 Todo	할 일
 {} done	완료 {}개
@@ -747,6 +759,10 @@ Bluetooth devices disconnecting	Bluetooth 장치 연결 끊김
 Frequent	자주 사용
 Pinned	고정됨
 Tray icons	트레이 아이콘
+Icons by the clock	시계 옆 아이콘
+Ticked ones stay on the dock, the others go under ^	선택한 아이콘은 독에 남고 나머지는 ^ 아래로 들어갑니다
+No app has an icon there now.	지금 그곳에 아이콘이 있는 앱이 없습니다.
+Turn on GenDock's taskbar to choose them here.	여기서 선택하려면 GenDock 작업 표시줄을 켜세요.
 Hidden	숨김
 Centred	가운데
 From the top	위에서
@@ -770,6 +786,25 @@ This replaces your settings, notes, tasks and reminders.	지금의 설정, 메�
 The backup couldn't be saved.	백업을 저장하지 못했습니다.
 This is no GenDock backup, or it is damaged.	GenDock 백업이 아니거나 손상된 파일입니다.
 The backup couldn't be restored. Nothing was changed.	백업을 복원하지 못했습니다. 바뀐 것은 없습니다.
+What's new	새로운 기능
+Everything that changed in each version	버전마다 바뀐 모든 것
+Back	뒤로
+Light under the pointer	포인터 아래의 빛
+The light square behind the icon you point at	포인터로 가리킨 아이콘 뒤의 밝은 사각형
+Do not disturb	방해 금지
+Month	월간
+Year	연간
+{}% less	{}% 감소
+{}% more	{}% 증가
+Same as before	이전과 같음
+Keep screen time	화면 사용 시간 보관
+Older days go at the next start or the next day	더 오래된 날은 다음 시작 때나 다음 날 삭제됩니다
+2 weeks	2주
+3 months	3개월
+1 year	1년
+2 years	2년
+Compact status icons	촘촘한 상태 아이콘
+Less space between the status icons, without smaller icons	상태 아이콘의 크기는 그대로 두고 아이콘 사이 간격을 줄임
 
 # GenDock
 Every year on {} of the lunar calendar	매년 음력 {}

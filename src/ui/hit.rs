@@ -30,6 +30,8 @@ pub enum Action {
     Ai(usize),
     /// One of the places the empty Music tab offers.
     Listen(usize),
+    /// Goes to the app the music plays in (#343).
+    OpenPlayer,
     /// The music panel's volume bar (a drag region).
     VolumeBar,
     /// Set the speaker volume (0..=1), from the volume bar.
@@ -70,6 +72,26 @@ pub fn drag_out(a: &Action) -> Option<Action> {
         Action::Shelf(ShelfAction::All) => Some(Action::Shelf(ShelfAction::DragAll)),
         _ => None,
     }
+}
+
+/// Whether a click here goes on typing in a one-line box. A right click there
+/// has the menu for text (#393).
+pub fn is_typing_box(a: &Action) -> bool {
+    use crate::calendar::panel::CalAction;
+    use crate::clipboard::panel::ClipAction;
+    use crate::search::panel::SearchAction;
+    use crate::taskmgr::panel::TaskAction;
+    use crate::todo::panel::TodoAction;
+    use crate::widgets::panel::WidgetAction;
+    matches!(
+        a,
+        Action::Todo(TodoAction::Write)
+            | Action::Cal(CalAction::Write)
+            | Action::Clip(ClipAction::FocusSearch)
+            | Action::Task(TaskAction::Find)
+            | Action::Widget(WidgetAction::EditPlace)
+            | Action::Search(SearchAction::Focus)
+    )
 }
 
 /// The region under a point; the last drawn (topmost) wins.

@@ -12,7 +12,7 @@ use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Input::KeyboardAndMouse::VK_ESCAPE;
 use windows::Win32::UI::WindowsAndMessaging::{
     CS_DBLCLKS, CreateWindowExW, DefWindowProcW, DestroyWindow, HWND_TOPMOST, IDC_ARROW, LoadCursorW, PostMessageW, RegisterClassExW,
-    SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, SetForegroundWindow, SetWindowPos, WA_INACTIVE, WM_ACTIVATE, WM_CLOSE, WM_KEYDOWN, WNDCLASSEXW,
+    SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, SetWindowPos, WA_INACTIVE, WM_ACTIVATE, WM_CLOSE, WM_KEYDOWN, WNDCLASSEXW,
     WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
 use windows::core::{BOOL, PCWSTR, Result, w};
@@ -20,6 +20,7 @@ use windows::core::{BOOL, PCWSTR, Result, w};
 use super::geometry::{self, Side};
 use super::tray::parse::TrayId;
 use crate::config::{Rgba, Theme};
+use crate::ui::painter::mirror_x;
 use crate::layout::{RectF, RectI};
 use crate::monitors::MonitorInfo;
 use crate::render::device::RenderDevice;
@@ -68,6 +69,8 @@ pub enum MenuOf {
     Task(String),
     /// The apps that didn't fit.
     More,
+    /// Right click on the Recycle Bin.
+    Bin,
     /// Right click on the dock itself.
     Dock,
     /// Right click on a tray icon whose app can't be reached.
@@ -149,10 +152,19 @@ pub fn menu_max_height(anchor: RectI, monitor: RectI, scale: f32, side: Side) ->
     (px as f32 / scale - 2.0 * GAP).max(0.0)
 }
 
-/// Trims Jump List `sections` (`(item_count, is_tasks, has_header)`) so the menu fits
+/// What a Jump List section has, for `fit_jump_sections`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum JumpKind {
+    Pinned,
+    Tasks,
+    Other,
+}
+
+/// Trims Jump List `sections` (`(item_count, kind, has_header)`) so the menu fits
 /// within `max_h` DIP alongside `fixed_items`. Drops lines from the longest
-/// non-Tasks section first, dropping Tasks only when nothing else remains.
-pub fn fit_jump_sections(sections: &[(usize, bool, bool)], fixed_items: usize, max_h: f32) -> Vec<usize> {
+/// section first, where what is pinned counts as half as long (#411), and
+/// drops Tasks only when nothing else remains.
+pub fn fit_jump_sections(sections: &[(usize, JumpKind, bool)], fixed_items: usize, max_h: f32) -> Vec<usize> {
     let mut keep: Vec<usize> = sections.iter().map(|s| s.0).collect();
     let total_h = |k: &[usize]| -> f32 {
         let mut jump_h = 0.0;
@@ -166,8 +178,8 @@ pub fn fit_jump_sections(sections: &[(usize, bool, bool)], fixed_items: usize, m
     while total_h(&keep) > max_h {
         let longest = |tasks: bool| {
             (0..keep.len())
-                .filter(|&i| sections[i].1 == tasks && keep[i] > 0)
-                .max_by_key(|&i| (keep[i], i))
+                .filter(|&i| (sections[i].1 == JumpKind::Tasks) == tasks && keep[i] > 0)
+                .max_by_key(|&i| (if sections[i].1 == JumpKind::Pinned { keep[i] } else { 2 * keep[i] }, i))
         };
         let Some(i) = longest(false).or_else(|| longest(true)) else { break };
         keep[i] -= 1;
@@ -336,7 +348,12 @@ impl Flyout {
 
     /// Paints the content (DIP coordinates from the flyout's corner).
     pub fn draw(&self, dev: &RenderDevice, text: &TextCache, theme: &Theme, f: impl FnOnce(&mut Painter)) -> Result<()> {
-        draw_on(self.visual.content_surface(), &dev.dwrite, text, theme, self.scale, f)
+        draw_on(self.visual.content_surface(), &dev.dwrite, text, theme, self.scale, |p| {
+            if crate::i18n::rtl() {
+                p.mirror(self.size.0);
+            }
+            f(p);
+        })
     }
 
     /// Shows it, springing out of its button, and takes focus so a click
@@ -347,8 +364,8 @@ impl Flyout {
         }
         unsafe {
             let _ = SetWindowPos(self.hwnd, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_SHOWWINDOW | SWP_NOMOVE | SWP_NOSIZE);
-            let _ = SetForegroundWindow(self.hwnd);
         }
+        super::winwatch::focus_flyout(self.hwnd);
     }
 
     /// Shrinks it back toward its button and fades it out; the owner drops
@@ -362,7 +379,7 @@ impl Flyout {
     /// Lights up `r` (DIP), or fades the light out.
     pub fn show_hover(&mut self, r: Option<RectF>, theme: &Theme) {
         let s = self.scale;
-        let px = r.map(|r| RectF { x: r.x * s, y: r.y * s, w: r.w * s, h: r.h * s });
+        let px = r.map(|r| self.shown_at(r)).map(|r| RectF { x: r.x * s, y: r.y * s, w: r.w * s, h: r.h * s });
         let c = Rgba(theme.text.0, theme.text.1, theme.text.2, HOVER_ALPHA);
         // Like Windows' menus, the row lights up under the pointer at once.
         if let Err(e) = self.visual.set_highlight_now(px, HOVER_RADIUS * s, c) {
@@ -375,9 +392,15 @@ impl Flyout {
         self.scale
     }
 
-    /// A client point (physical px) in DIP.
+    /// A client point (physical px) in DIP, as what is drawn counts it.
     pub fn to_dip(&self, x: i32, y: i32) -> (f32, f32) {
-        (x as f32 / self.scale, y as f32 / self.scale)
+        let x = x as f32 / self.scale;
+        (if crate::i18n::rtl() { self.size.0 - x } else { x }, y as f32 / self.scale)
+    }
+
+    /// Where something drawn at `r` is on screen: the other side when mirrored.
+    pub fn shown_at(&self, r: RectF) -> RectF {
+        if crate::i18n::rtl() { mirror_x(r, self.size.0) } else { r }
     }
 }
 
@@ -439,7 +462,8 @@ mod tests {
 
     #[test]
     fn fit_jump_sections_drops_longest_non_tasks_first_and_tasks_last() {
-        let sections = [(5, false, true), (5, false, true), (2, true, true)];
+        use JumpKind::{Other, Pinned, Tasks};
+        let sections = [(5, Other, true), (5, Other, true), (2, Tasks, true)];
         // Full height: 12 + 3*32 + 3*(26+9) + 12*32 = 12 + 96 + 105 + 384 = 597
         assert_eq!(fit_jump_sections(&sections, 3, 600.0), vec![5, 5, 2], "fits");
         assert_eq!(fit_jump_sections(&sections, 3, 505.0), vec![4, 3, 2], "lower longest non-tasks trimmed first");
@@ -449,9 +473,15 @@ mod tests {
         assert_eq!(fit_jump_sections(&sections, 3, 100.0), vec![0, 0, 0], "all trimmed on tiny space");
 
         // Headerless section omits MENU_HEADER_H (26): 12 + 3*32 + (9 + 2*32) = 181
-        let headerless = [(2, false, false)];
+        let headerless = [(2, Other, false)];
         assert_eq!(fit_jump_sections(&headerless, 3, 181.0), vec![2], "headerless height skips header row");
         assert_eq!(fit_jump_sections(&headerless, 3, 180.0), vec![1]);
+
+        // Pinned folders give way last, but don't push the rest out.
+        let pinned = [(12, Pinned, true), (5, Other, true)];
+        assert_eq!(fit_jump_sections(&pinned, 3, 722.0), vec![12, 5], "fits");
+        assert_eq!(fit_jump_sections(&pinned, 3, 600.0), vec![9, 4]);
+        assert_eq!(fit_jump_sections(&pinned, 3, 400.0), vec![4, 2]);
     }
 
     #[test]

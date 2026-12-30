@@ -48,9 +48,14 @@ Bottom	下
 Brightness	明るさ
 Built-in screen	内蔵ディスプレイ
 Click	クリック
+Click here to give it a star on GitHub	ここをクリックして GitHub でスターを付ける
+Click here to rate it in the Microsoft Store	ここをクリックして Microsoft Store で評価
 Ctrl+Shift+Space	Ctrl+Shift+Space
+Cut	切り取り
 Device Manager	デバイス マネージャー
 Disk Management	ディスクの管理
+Do you like GenDock?	GenDock を気に入っていただけましたか?
+Empty Recycle Bin	ごみ箱を空にする
 Environment variables	環境変数
 Group Policy	グループ ポリシー
 Hover	ホバー
@@ -59,9 +64,12 @@ Network connections	ネットワーク接続
 Open island	アイランドを開く
 Open island key	アイランドを開くキー
 Opens or closes the island from any app	どのアプリからでもアイランドを開閉します
+Opens with a click; drop files on it to delete them	クリックで開きます。ファイルをドロップすると削除できます
+Paste	貼り付け
 Point at the closed island, or click it	閉じているアイランドにカーソルを合わせるか、クリックしてください
 Power plans	電源プラン
 Programs and Features	プログラムと機能
+Recycle Bin	ごみ箱
 Screen {}	ディスプレイ {}
 Brightness can't be changed on this screen	この画面では明るさを変更できません
 Busy	予定あり
@@ -264,6 +272,7 @@ Microphone in use	マイク使用中
 Microphone is muted	マイクはミュート中
 Microphone mute	マイクのミュート
 Microphone on the dock	ドックのマイク
+Middle-click closes an app	中クリックでアプリを閉じる
 Minimal	ミニマル
 Mirror Windows notifications in the island	Windows の通知をアイランドにも表示
 Mobile hotspot	モバイル ホットスポット
@@ -436,6 +445,7 @@ Search on the dock	ドックの検索
 Search the web for “{}”	「{}」を Web で検索
 Second screen only	セカンド スクリーンのみ
 Secured	セキュリティ保護あり
+Select all	すべて選択
 Set up	設定する
 Setting up	設定中
 Settings	設定
@@ -721,6 +731,7 @@ Click to add	クリックして追加
 It is in the AI tab already.	このアシスタントはすでに AI タブにあります。
 Looking for apps on this PC…	この PC のアプリを探しています…
 No AI apps found on this PC.	この PC に AI アプリは見つかりませんでした。
+The AI apps on this PC are all in the AI tab.	この PC の AI アプリはすべて AI タブに追加済みです。
 Nothing to do	やることはありません
 Or copy a website's link or a program's path, then press Paste link.	または Web サイトのリンクかプログラムのパスをコピーして「リンクを貼り付け」を押してください。
 Other screen	別の画面
@@ -736,6 +747,7 @@ Pop up when Windows' banners are off	Windows の通知バナーがオフでも�
 Turn off an app's banners in Windows to see it only here	通知をアイランドだけに表示するには、Windows でそのアプリの通知バナーをオフにします
 Support GenDock	GenDock を支援
 Start on the dock	ドックにスタート
+Off: it opens a new window, as on Windows' taskbar	オフ: Windows のタスクバーのように新しいウィンドウを開きます
 Off: the Windows key still opens Start	オフ: Windows キーでスタートは引き続き開きます
 Todo	ToDo
 {} done	完了 {} 件
@@ -747,6 +759,10 @@ Bluetooth devices disconnecting	Bluetooth デバイスの切断
 Frequent	よく使う
 Pinned	ピン留め済み
 Tray icons	トレイアイコン
+Icons by the clock	時計の横のアイコン
+Ticked ones stay on the dock, the others go under ^	チェックしたものはドックに残り、ほかは ^ の中に入ります
+No app has an icon there now.	今そこにアイコンのあるアプリはありません。
+Turn on GenDock's taskbar to choose them here.	ここで選ぶには GenDock のタスクバーをオンにしてください。
 Hidden	非表示
 Centred	中央
 From the top	上から
@@ -770,6 +786,25 @@ This replaces your settings, notes, tasks and reminders.	現在の設定、メ�
 The backup couldn't be saved.	バックアップを保存できませんでした。
 This is no GenDock backup, or it is damaged.	GenDock のバックアップではないか、壊れています。
 The backup couldn't be restored. Nothing was changed.	バックアップを復元できませんでした。何も変更されていません。
+What's new	新機能
+Everything that changed in each version	各バージョンで変わったこと
+Back	戻る
+Light under the pointer	ポインターの下の光
+The light square behind the icon you point at	ポインターを合わせたアイコンの後ろの明るい四角
+Do not disturb	応答不可
+Month	月
+Year	年
+{}% less	{}% 減
+{}% more	{}% 増
+Same as before	前と同じ
+Keep screen time	スクリーン タイムの保存期間
+Older days go at the next start or the next day	それより古い日は、次の起動時か翌日に削除されます
+2 weeks	2 週間
+3 months	3 か月
+1 year	1 年
+2 years	2 年
+Compact status icons	コンパクトなステータスアイコン
+Less space between the status icons, without smaller icons	ステータスアイコンのサイズを変えずに間隔を狭くする
 
 # GenDock
 Every year on {} of the lunar calendar	毎年 旧暦 {}

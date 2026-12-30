@@ -589,7 +589,7 @@ impl Row {
 }
 
 /// Black or white, whichever reads better on the accent.
-fn on_accent(c: Rgba) -> Rgba {
+pub(crate) fn on_accent(c: Rgba) -> Rgba {
     let light = 0.299 * f32::from(c.0) + 0.587 * f32::from(c.1) + 0.114 * f32::from(c.2);
     if light > 140.0 { Rgba(0x10, 0x10, 0x12, 0xFF) } else { Rgba(0xFF, 0xFF, 0xFF, 0xFF) }
 }
@@ -676,14 +676,18 @@ impl Panel for CalendarPanel {
         }
     }
 
-    fn on_char(&mut self, c: char, _ctx: &mut Ctx) -> bool {
+    fn field(&mut self) -> Option<&mut Field> {
+        Some(&mut self.field)
+    }
+
+    fn on_char(&mut self, c: char, ctx: &mut Ctx) -> bool {
         if !self.field.active() {
             return false;
         }
         match c {
             '\r' => self.set_reminder(remind::now()),
             '\u{1b}' if self.field.text.is_empty() => self.field.release(),
-            c => self.field.type_char(c),
+            c => self.field.on_char(c, ctx.hwnd),
         }
         true
     }

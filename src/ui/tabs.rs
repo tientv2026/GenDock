@@ -5,7 +5,7 @@ use crate::layout::RectF;
 use crate::panels::PanelId;
 use crate::ui::hit::{Action, HitRegion};
 use crate::config::Rgba;
-use crate::ui::painter::{Align, Painter, TextStyle};
+use crate::ui::painter::{Align, Painter, TextStyle, mirror_x};
 
 pub const TAB_ROW_HEIGHT: f32 = 40.0;
 const TAB_SIZE: f32 = 32.0;
@@ -54,60 +54,24 @@ pub fn draw_update(p: &mut Painter, full: RectF, tabs: usize, hits: &mut Vec<Hit
     hits.push(HitRegion { rect: r, action: Action::Update, drag: false });
 }
 
-const SLIDE_MS: u64 = 180;
-
-/// Position in tab slots, so the marker follows the row at any width.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Marker {
-    slot: f32,
-    stretch: f32,
+/// The dot under tab `index`, at rest. `mirrored` is the island's whole width
+/// where it is drawn mirrored (Hebrew): `full` leaves out a hanging notch's
+/// shoulders, and the content is mirrored with them.
+pub fn tab_dot_rect(full: RectF, tabs: usize, index: usize, mirrored: Option<f32>) -> RectF {
+    let (left, step) = row(full, tabs);
+    let y = full.y + (TAB_ROW_HEIGHT - TAB_SIZE) / 2.0 + 4.0 + TAB_SIZE - 6.0;
+    let center = left + (index as f32 + 0.5) * step;
+    let dot = RectF { x: center - 2.0, y, w: 4.0, h: 4.0 };
+    mirrored.map_or(dot, |width| mirror_x(dot, width))
 }
 
-impl Marker {
-    fn resting(index: usize) -> Self {
-        Self { slot: index as f32, stretch: 0.0 }
-    }
-}
-
-#[derive(Default)]
-pub struct TabSlide {
-    slide: Option<(Marker, usize, u64)>,
-}
-
-impl TabSlide {
-    pub fn start(&mut self, old: usize, new: usize, now: u64) {
-        // A second wheel step can arrive before the first one finishes.
-        let from = self.frame(now).unwrap_or_else(|| Marker::resting(old));
-        self.slide = Some((from, new, now));
-    }
-
-    pub fn frame(&mut self, now: u64) -> Option<Marker> {
-        let (from, to, start) = self.slide?;
-        let elapsed = now.saturating_sub(start);
-        if elapsed >= SLIDE_MS {
-            self.slide = None;
-            return None;
-        }
-        let t = elapsed as f32 / SLIDE_MS as f32;
-        let ease = t * t * (3.0 - 2.0 * t);
-        let slot = from.slot + (to as f32 - from.slot) * ease;
-        let stretch = (4.0 * t * (1.0 - t)).max(from.stretch * (1.0 - ease));
-        Some(Marker { slot, stretch })
-    }
-
-    pub fn running(&self) -> bool {
-        self.slide.is_some()
-    }
-}
-
-/// Draws tab icons centred in the top row (the active one bright with a dot
-/// under it) and returns the remaining area.
-pub fn draw_tabs(p: &mut Painter, full: RectF, order: &[PanelId], active: PanelId, marker: Option<Marker>, hits: &mut Vec<HitRegion>) -> RectF {
+/// Draws tab icons centred in the top row (the active one bright; its dot is
+/// the compositor's, see `tab_dot_rect`) and returns the remaining area.
+pub fn draw_tabs(p: &mut Painter, full: RectF, order: &[PanelId], active: PanelId, hits: &mut Vec<HitRegion>) -> RectF {
     let (mut x, step) = row(full, order.len());
     let y = full.y + (TAB_ROW_HEIGHT - TAB_SIZE) / 2.0 + 4.0;
     let theme = p.theme.clone();
-    let left = x;
-    for (index, &id) in order.iter().enumerate() {
+    for &id in order {
         let r = RectF { x, y, w: step, h: TAB_SIZE };
         let selected = id == active;
         let color = if selected { theme.text } else { theme.subtext };
@@ -115,13 +79,6 @@ pub fn draw_tabs(p: &mut Painter, full: RectF, order: &[PanelId], active: PanelI
         let icon = RectF { h: TAB_SIZE - 6.0, ..r };
         p.icon(id.glyph(), icon, 15.0, color);
         p.light_as(RectF { x: icon.x + 1.0, w: icon.w - 2.0, ..icon }, TAB_LIGHT_R);
-        if selected {
-            let dot = marker.unwrap_or_else(|| Marker::resting(index));
-            let center = left + (dot.slot + 0.5) * step;
-            let w = 4.0 + 10.0 * dot.stretch;
-            let rect = RectF { x: center - w / 2.0, y: r.y + TAB_SIZE - 6.0, w, h: 4.0 };
-            p.round_rect(rect, 1.0 + dot.stretch, theme.text);
-        }
         hits.push(HitRegion { rect: r, action: Action::SelectTab(id), drag: false });
         x += step;
     }
@@ -162,27 +119,6 @@ pub fn step_tab(active: usize, count: usize, step: i32) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn the_marker_stretches_then_returns_to_rest() {
-        let mut slide = TabSlide::default();
-        slide.start(1, 5, 100);
-        assert_eq!(slide.frame(100), Some(Marker::resting(1)));
-        assert_eq!(slide.frame(100 + SLIDE_MS / 2), Some(Marker { slot: 3.0, stretch: 1.0 }));
-        assert_eq!(slide.frame(100 + SLIDE_MS), None);
-        assert!(!slide.running());
-    }
-
-    #[test]
-    fn a_quick_reversal_starts_where_the_marker_is() {
-        let mut slide = TabSlide::default();
-        slide.start(0, 4, 0);
-        let now = SLIDE_MS / 2;
-        let before = slide.frame(now);
-        slide.start(4, 0, now);
-        assert_eq!(slide.frame(now), before);
-        assert_eq!(slide.frame(now + SLIDE_MS / 2).unwrap().slot, 1.0);
-    }
 
     #[test]
     fn the_update_button_stays_clear_of_the_tabs() {
@@ -242,5 +178,20 @@ mod tests {
     fn a_small_nudge_moves_no_tab() {
         let mut w = TabWheel::default();
         assert_eq!(w.turn(40) + w.turn(40), 0);
+    }
+
+    #[test]
+    fn the_dot_is_under_its_tab_and_mirrored_with_the_notchs_shoulders() {
+        // A floating island, and a hanging one with shoulders of 12.
+        for (x, w) in [(0.0, 400.0), (12.0, 376.0)] {
+            let full = RectF { x, y: 0.0, w, h: 200.0 };
+            let (left, step) = row(full, 5);
+            for i in 0..5 {
+                let middle = |r: RectF| r.x + r.w / 2.0;
+                let tab = left + (i as f32 + 0.5) * step;
+                assert!((middle(tab_dot_rect(full, 5, i, None)) - tab).abs() < 0.01);
+                assert!((middle(tab_dot_rect(full, 5, i, Some(400.0))) - (400.0 - tab)).abs() < 0.01, "{x} {i}");
+            }
+        }
     }
 }

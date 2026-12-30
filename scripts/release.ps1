@@ -6,8 +6,8 @@
 #
 # Needs the private key made by make-keys.ps1, and for -Publish the GitHub
 # CLI (gh), signed in. Installed copies find the release within an hour.
-# Since 1.4.0 always with -Arm64: ARM copies look for update-arm64.json in the
-# newest release, and find no update in one without it.
+# GenDock: leave -Arm64 out until it has its own ARM package. Once it does,
+# always add it: ARM copies look for update-arm64.json in the newest release.
 param(
     [Parameter(Mandatory = $true)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,
     [string]$Notes = '',
@@ -44,6 +44,17 @@ try {
     $toml = [IO.File]::ReadAllText("$root\Cargo.toml")
     $new = ([regex]'(?m)^version = "[^"]*"').Replace($toml, "version = `"$Version`"", 1)
     if ($new -ne $toml) { [IO.File]::WriteAllText("$root\Cargo.toml", $new) }
+    # The same notes go on top of CHANGELOG.md, which the app shows in
+    # Settings, Data & about, What's new (src\settings\notes.rs).
+    $log = Join-Path $root 'CHANGELOG.md'
+    $changes = ([IO.File]::ReadAllText($log)) -replace "`r`n", "`n"
+    if ($changes -notmatch "(?m)^# $([regex]::Escape($Version)) \(") {
+        $words = if ($Notes) { $Notes } else { "GenDock $Version" }
+        $entry = "# $Version ($(Get-Date -Format 'yyyy-MM-dd'))`n`n$(($words -replace "`r`n", "`n").Trim())`n`n"
+        $first = ([regex]'(?m)^# \d').Match($changes)
+        if (-not $first.Success) { throw 'CHANGELOG.md has no version in it' }
+        [IO.File]::WriteAllText($log, $changes.Insert($first.Index, $entry))
+    }
     Step 'Tests' { cargo test --quiet }
     Step 'Build' { cargo build --release }
     # x64's files have the names they always had: installed copies fetch those.
@@ -81,7 +92,7 @@ try {
 
     if (-not $Publish) { return }
     if (git status --porcelain) {
-        Step 'Commit' { git commit -q -m "chore: release $Version" -- Cargo.toml Cargo.lock }
+        Step 'Commit' { git commit -q -m "chore: release $Version" -- Cargo.toml Cargo.lock CHANGELOG.md }
     }
     Step 'Tag' { git tag "v$Version" }
     Step 'Push' { git push origin HEAD "v$Version" }

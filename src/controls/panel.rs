@@ -10,6 +10,7 @@ use super::bluetooth;
 use super::project::{self, ProjectMode};
 use super::service::{ControlAction, ControlsState, DetailKind, Service};
 use super::system::KEYS_CAST;
+use super::wifi::LOCATION_OFF;
 use crate::i18n::{tr, trf};
 use crate::config::{Rgba, Theme};
 use crate::events::AppEvent;
@@ -227,6 +228,7 @@ fn detail_empty(kind: DetailKind, st: &ControlsState) -> &'static str {
         DetailKind::Wifi if !st.list_ready => tr("Looking… Windows may ask for your location first"),
         _ if !st.list_ready => tr("Looking…"),
         DetailKind::Wifi if st.wifi == Some(false) => tr("Wi-Fi is off"),
+        DetailKind::Wifi if location_off(kind, st) => tr(LOCATION_OFF),
         DetailKind::Wifi => tr("No networks found"),
         DetailKind::Bluetooth if st.bluetooth == Some(false) => tr("Bluetooth is off"),
         DetailKind::Bluetooth => tr("No paired devices"),
@@ -235,11 +237,24 @@ fn detail_empty(kind: DetailKind, st: &ControlsState) -> &'static str {
     }
 }
 
+/// The Wi-Fi page is empty because Windows keeps the networks from it, not
+/// because there are none.
+fn location_off(kind: DetailKind, st: &ControlsState) -> bool {
+    let empty = st.list_ready && st.wifi != Some(false) && st.networks.is_empty();
+    kind == DetailKind::Wifi && empty && st.error.as_deref() == Some(LOCATION_OFF)
+}
+
+/// Where apps are allowed to know the location.
+const LOCATION_PAGE: &str = "ms-settings:privacy-location";
+
 /// Windows' troubleshooters, offered when Windows itself is stuck.
 const TROUBLESHOOT: &str = "ms-settings:troubleshoot";
 
 /// A button under the empty page's text: (label, Windows page).
 fn detail_help(kind: DetailKind, st: &ControlsState) -> Option<(&'static str, &'static str)> {
+    if location_off(kind, st) {
+        return Some((tr("Location"), LOCATION_PAGE));
+    }
     (kind == DetailKind::Bluetooth && !st.list_ready && st.list_slow).then_some((tr("Troubleshoot"), TROUBLESHOOT))
 }
 
@@ -278,6 +293,8 @@ pub struct TileSpec {
     pub id: TileId,
     pub glyph: char,
     pub label: String,
+    /// Trailing text pinned on the right when `label` is trimmed (e.g. battery %).
+    pub suffix: Option<String>,
     pub state: TileState,
     pub kind: TileKind,
 }
@@ -296,8 +313,12 @@ const BAR_H: f32 = 16.0;
 const CHIP_H: f32 = 24.0;
 /// The volume card's contents: icon and heading, slider, then the output.
 const VOLUME_CARD_H: f32 = CARD_PAD + CARD_ICON + ROW_GAP + BAR_H + ROW_GAP + CHIP_H + CARD_PAD;
+/// The same with little under the output, for an island a bit lower.
+const VOLUME_CARD_LOW_H: f32 = VOLUME_CARD_H - 6.0;
 /// The brightness card's: icon and heading over its slider.
 const BRIGHTNESS_BODY_H: f32 = CARD_ICON + ROW_GAP + BAR_H;
+/// The least the brightness card needs, drawn close together (see `spread`).
+const BRIGHTNESS_MIN_H: f32 = CARD_ICON + BAR_H + 9.0;
 const CARD_RADIUS: f32 = 14.0;
 const TILE_RADIUS: f32 = 10.0;
 const LABEL_H: f32 = 20.0;
@@ -381,15 +402,16 @@ fn switch(v: Option<bool>) -> TileState {
 
 /// The tiles in Windows' order (Microphone last), as the state shows them.
 pub fn tiles(st: &ControlsState) -> Vec<TileSpec> {
-    let t = |id, glyph, label: &str, state, kind| TileSpec { id, glyph, label: label.to_string(), state, kind };
+    let t = |id, glyph, label: &str, state, kind| TileSpec { id, glyph, label: label.to_string(), suffix: None, state, kind };
     let wifi_label = st.wifi_name.as_deref().filter(|_| st.wifi == Some(true)).unwrap_or(tr("Wi-Fi"));
+    let (bt_label, bt_suffix) = bluetooth::tile_label(st.bluetooth, st.bt_connected.as_ref(), tr("Bluetooth"));
     let mic = match st.mic_muted {
         Some(m) => switch(Some(!m)),
         None => TileState::Missing,
     };
     vec![
         t(TileId::Wifi, '\u{E701}', wifi_label, switch(st.wifi), TileKind::Split),
-        t(TileId::Bluetooth, '\u{E702}', &bluetooth::tile_label(st.bluetooth, st.bt_connected.as_ref(), tr("Bluetooth")), switch(st.bluetooth), TileKind::Split),
+        TileSpec { id: TileId::Bluetooth, glyph: '\u{E702}', label: bt_label, suffix: bt_suffix, state: switch(st.bluetooth), kind: TileKind::Split },
         t(TileId::Airplane, '\u{E709}', tr("Airplane mode"), switch(st.airplane), TileKind::Switch),
         t(TileId::Accessibility, '\u{E776}', tr("Accessibility"), TileState::Off, TileKind::Open(true)),
         t(TileId::EnergySaver, '\u{EC0A}', tr("Energy saver"), switch(st.energy_saver), TileKind::Switch),
@@ -574,7 +596,10 @@ impl ControlsPanel {
         card(p, r);
         let (level, muted) = st.volume.unwrap_or((0.0, false));
         let has = st.volume.is_some();
-        let btn = RectF { x: r.x + CARD_PAD, y: r.y + CARD_PAD, w: CARD_ICON, h: CARD_ICON };
+        // Without room for the output's row, what is left stands halfway down.
+        let outputs = r.h >= VOLUME_CARD_LOW_H;
+        let (pad, gap) = if !outputs { spread(r.h) } else { (CARD_PAD, ROW_GAP) };
+        let btn = RectF { x: r.x + CARD_PAD, y: r.y + pad, w: CARD_ICON, h: CARD_ICON };
         let (bg, fg) = if muted { (fade(DANGER, 0x38), DANGER) } else { (fade(theme.text, 0x18), theme.text) };
         p.round_rect(btn, CARD_ICON / 2.0, bg);
         p.icon(volume_glyph(level, muted), btn, CARD_GLYPH, fg);
@@ -582,12 +607,12 @@ impl ControlsPanel {
             hits.push(HitRegion { rect: btn, action: Action::Ctl(CtlAction::SpeakerMute), drag: false });
         }
         heading(p, r, btn, tr("Volume"), has.then(|| percent(level)).as_deref());
-        let bar = RectF { x: r.x + 14.0, y: btn.y + btn.h + ROW_GAP, w: r.w - 28.0, h: BAR_H };
+        let bar = RectF { x: r.x + 14.0, y: btn.y + btn.h + gap, w: r.w - 28.0, h: BAR_H };
         draw_slider(p, bar, level, has && !muted, Slider::Volume, has, hits);
-        let chip = RectF { x: r.x + CARD_PAD, y: bar.y + bar.h + ROW_GAP, w: r.w - 2.0 * CARD_PAD - APPS_BTN - 6.0, h: CHIP_H };
-        if chip.y + chip.h > r.y + r.h {
+        if !outputs {
             return;
         }
+        let chip = RectF { x: r.x + CARD_PAD, y: bar.y + bar.h + ROW_GAP, w: r.w - 2.0 * CARD_PAD - APPS_BTN - 6.0, h: CHIP_H };
         let apps = RectF { x: chip.x + chip.w + 6.0, w: APPS_BTN, ..chip };
         p.round_rect(apps, 12.0, fade(theme.text, 0x10));
         p.icon(GLYPH_APPS, apps, 11.0, theme.subtext);
@@ -608,9 +633,8 @@ impl ControlsPanel {
         card(p, r);
         let has = st.brightness.is_some();
         let level = st.brightness.unwrap_or(0.0);
-        // Halfway down the card, never above its padding.
-        let top = r.y + ((r.h - BRIGHTNESS_BODY_H) / 2.0).max(CARD_PAD).floor();
-        let ico = RectF { x: r.x + CARD_PAD, y: top, w: CARD_ICON, h: CARD_ICON };
+        let (pad, gap) = spread(r.h);
+        let ico = RectF { x: r.x + CARD_PAD, y: r.y + pad, w: CARD_ICON, h: CARD_ICON };
         p.round_rect(ico, CARD_ICON / 2.0, fade(theme.text, 0x18));
         p.icon(GLYPH_SUN, ico, CARD_GLYPH, if has { theme.text } else { theme.subtext });
         // With more than one screen, a chip in the percentage's place names
@@ -627,7 +651,7 @@ impl ControlsPanel {
             }
             None => heading(p, r, ico, tr("Brightness"), has.then(|| percent(level)).as_deref()),
         }
-        let row = RectF { x: r.x + 14.0, y: ico.y + ico.h + ROW_GAP, w: r.w - 28.0, h: BAR_H };
+        let row = RectF { x: r.x + 14.0, y: ico.y + ico.h + gap, w: r.w - 28.0, h: BAR_H };
         let bar = brightness_bar(row, st.screens > 1 && st.screen.is_some());
         if has {
             draw_slider(p, bar, level, true, Slider::Brightness, true, hits);
@@ -825,7 +849,8 @@ impl ControlsPanel {
         let lr = RectF { x: foot.x + 4.0, w: (p.text_width(link, &lt).ceil() + 4.0).min(foot.w * 0.6), ..foot };
         p.text(link, lr, &lt);
         hits.push(HitRegion { rect: lr, action: Action::Ctl(CtlAction::MoreSettings), drag: false });
-        if let Some(e) = &st.error {
+        // The empty page says it itself.
+        if let Some(e) = st.error.as_ref().filter(|_| !location_off(kind, st)) {
             let et = TextStyle { size: 11.0, color: DANGER, align: Align::Right, ..TextStyle::default() };
             let x = lr.x + lr.w + 12.0;
             p.text(tr(e), RectF { x, w: foot.x + foot.w - 36.0 - x, ..foot }, &et);
@@ -1026,8 +1051,6 @@ fn screen_name(s: crate::controls::display::Screen) -> String {
     }
 }
 
-/// The volume card as tall as what is on it, brightness under it with the
-/// rest (#36: its slider ran into its bottom edge).
 /// Where a page's six tiles go in `r`: three across, two down, centred top
 /// to bottom, each a button with its label under it.
 fn tile_cells(r: RectF) -> Vec<RectF> {
@@ -1041,8 +1064,22 @@ fn tile_cells(r: RectF) -> Vec<RectF> {
         .collect()
 }
 
+/// Where a heading and its slider stand in a card `h` tall: how far down the
+/// heading starts, and the gap between the two. Halfway down, and closer
+/// together in a low island, so the slider never leaves its card.
+fn spread(h: f32) -> (f32, f32) {
+    let spare = (h - CARD_ICON - BAR_H).max(0.0);
+    let gap = ROW_GAP.min(spare / 5.0);
+    (((spare - gap) / 2.0).floor(), gap)
+}
+
+/// The volume card as tall as what is on it, brightness under it with the
+/// rest (#36: its slider ran into its bottom edge). In a low island the
+/// output's row goes, and the two share the height.
 fn left_cards(left: RectF) -> (RectF, RectF) {
-    let vol_h = VOLUME_CARD_H.min((left.h * 0.6).floor());
+    let both = left.h - GAP;
+    let room = (both - BRIGHTNESS_MIN_H).floor().min(VOLUME_CARD_H);
+    let vol_h = if room >= VOLUME_CARD_LOW_H { room } else { (both / 2.0).floor() };
     (RectF { h: vol_h, ..left }, RectF { y: left.y + vol_h + GAP, h: left.h - vol_h - GAP, ..left })
 }
 
@@ -1065,6 +1102,16 @@ fn draw_slider(p: &mut Painter, bar: RectF, value: f32, live: bool, which: Slide
         let grab = RectF { y: bar.y - 6.0, h: bar.h + 12.0, ..bar };
         hits.push(HitRegion { rect: grab, action: Action::Ctl(CtlAction::Slider(which)), drag: true });
     }
+}
+
+/// Splits a tile's label rect when `label` + `suffix` don't fit together,
+/// keeping the suffix (battery %) visible on the right.
+fn tile_label_rects(r: RectF, name_w: f32, suffix_w: f32) -> Option<(RectF, RectF)> {
+    if name_w + suffix_w <= r.w {
+        return None;
+    }
+    let sw = suffix_w.min(r.w);
+    Some((RectF { w: (r.w - sw).max(0.0), ..r }, RectF { x: r.x + r.w - sw, w: sw, ..r }))
 }
 
 /// A Windows-style tile: a rounded button (split for Wi-Fi and Bluetooth)
@@ -1114,7 +1161,23 @@ fn draw_tile(p: &mut Painter, cell: RectF, t: &TileSpec, hits: &mut Vec<HitRegio
         align: Align::Center,
         ..TextStyle::default()
     };
-    p.text(&t.label, RectF { y: btn.y + btn.h + 2.0, h: LABEL_H - 2.0, ..cell }, &label);
+    let label_rect = RectF { y: btn.y + btn.h + 2.0, h: LABEL_H - 2.0, ..cell };
+    match t.suffix.as_deref() {
+        Some(suffix) => {
+            let sw = p.text_width(suffix, &label).ceil();
+            let nw = p.text_width(&t.label, &label).ceil();
+            match tile_label_rects(label_rect, nw, sw) {
+                Some((left, right)) => {
+                    if left.w > 0.0 {
+                        p.text(&t.label, left, &TextStyle { align: Align::Left, ..label });
+                    }
+                    p.text(suffix, right, &TextStyle { align: Align::Right, ellipsis: sw > label_rect.w, ..label });
+                }
+                None => p.text(&format!("{}{}", t.label, suffix), label_rect, &label),
+            }
+        }
+        None => p.text(&t.label, label_rect, &label),
+    }
 }
 
 impl Panel for ControlsPanel {
@@ -1371,6 +1434,30 @@ mod tests {
         assert_eq!(detail_help(DetailKind::Bluetooth, &late), None);
     }
 
+    #[test]
+    fn with_location_off_the_wifi_page_says_so_and_opens_its_settings() {
+        let off = ControlsState { list_ready: true, error: Some(LOCATION_OFF.into()), ..state() };
+        assert_eq!(detail_empty(DetailKind::Wifi, &off), LOCATION_OFF);
+        assert_eq!(detail_help(DetailKind::Wifi, &off), Some(("Location", "ms-settings:privacy-location")));
+        assert_eq!(detail_help(DetailKind::Bluetooth, &off), None);
+        // Another error, or none: there is nothing to turn on.
+        for error in [None, Some("Windows couldn't list Wi-Fi networks".to_string())] {
+            let st = ControlsState { error, ..off.clone() };
+            assert_eq!(detail_empty(DetailKind::Wifi, &st), "No networks found");
+            assert_eq!(detail_help(DetailKind::Wifi, &st), None);
+        }
+        // Where the page shows something else, the line below still says it.
+        let net = super::super::wifi::WifiNet { ssid: "Home".into(), bars: 4, secure: true, connected: false };
+        assert!(!location_off(DetailKind::Wifi, &ControlsState { networks: vec![net], ..off.clone() }));
+        assert!(!location_off(DetailKind::Wifi, &ControlsState { wifi: Some(false), ..off.clone() }));
+        assert!(!location_off(DetailKind::Wifi, &ControlsState { list_ready: false, ..off.clone() }));
+        let mut c = ControlsPanel::new();
+        (c.state, c.detail) = (Some(off), Some(DetailKind::Wifi));
+        let mut hits = Vec::new();
+        crate::ui::painter::shot::take("controls-wifi-location-off", 528, 202, |p| c.draw(p, RectF { x: 0.0, y: 0.0, w: 528.0, h: 202.0 }, &mut hits));
+        assert!(hits.iter().any(|h| matches!(&h.action, Action::Ctl(CtlAction::Help))), "the button can be clicked");
+    }
+
     fn state() -> ControlsState {
         ControlsState {
             volume: Some((0.2, false)),
@@ -1584,6 +1671,40 @@ mod tests {
     }
 
     #[test]
+    fn both_sliders_stay_in_their_cards_at_every_island_height() {
+        // Open heights from 200 to 400 leave the column 106 to 306.
+        for tall in (106..=306).step_by(10) {
+            let left = RectF { x: 0.0, y: 0.0, w: 220.0, h: tall as f32 };
+            let (v, b) = left_cards(left);
+            assert_eq!(b.y + b.h, left.h, "{tall}");
+            // Outputs and apps stay in reach from an open height of 240 on.
+            assert_eq!(v.h >= VOLUME_CARD_LOW_H, tall >= 146, "{tall}");
+            let sliders = if tall >= 146 { vec![b] } else { vec![v, b] };
+            for c in sliders {
+                let (pad, gap) = spread(c.h);
+                assert!(pad >= 2.0 && gap >= 1.0, "{tall}: {pad} {gap}");
+                assert!(pad + CARD_ICON + gap + BAR_H <= c.h - 2.0, "{tall}: the slider leaves its card");
+            }
+        }
+    }
+
+    #[test]
+    fn a_low_island_draws_both_sliders_above_the_footer() {
+        use crate::controls::display::Screen;
+        let mut c = ControlsPanel::new();
+        c.state = Some(ControlsState { volume: Some((0.0, true)), brightness: Some(1.0), battery: Some((100, true)), screen: Some(Screen::BuiltIn), screens: 2, ..state() });
+        for h in [142u32, 162, 182, 202] {
+            let area = RectF { x: 0.0, y: 0.0, w: 528.0, h: h as f32 };
+            let mut hits = Vec::new();
+            crate::ui::painter::shot::take(&format!("controls-low-{h}"), 528, h, |p| c.draw(p, area, &mut hits));
+            let foot = area.h - FOOT_H;
+            let sliders: Vec<RectF> = hits.iter().filter(|x| matches!(x.action, Action::Ctl(CtlAction::Slider(_)))).map(|x| x.rect).collect();
+            assert_eq!(sliders.len(), 2, "{h}");
+            assert!(sliders.iter().all(|s| s.y + s.h <= foot), "{h}: {sliders:?}");
+        }
+    }
+
+    #[test]
     fn the_brightness_percentage_has_room_beside_the_slider_with_several_screens() {
         let row = RectF { x: 14.0, y: 50.0, w: 192.0, h: BAR_H };
         assert_eq!(brightness_bar(row, false), row);
@@ -1610,7 +1731,7 @@ mod tests {
 
     #[test]
     fn an_app_slider_being_dragged_keeps_its_place() {
-        let app = |level| crate::controls::audio::AppVolume { key: "k".into(), name: "App".into(), level, muted: false, active: false };
+        let app = |level| crate::controls::audio::AppVolume { key: "k".into(), name: "App".into(), level, ..Default::default() };
         let incoming = ControlsState { apps: vec![app(0.1)], ..state() };
         assert_eq!(merged(incoming, Some((Slider::App(0), 0.7))).apps[0].level, 0.7);
     }
@@ -1650,7 +1771,7 @@ mod tests {
             name: name.into(),
             level: 0.6,
             muted,
-            active: false,
+            ..Default::default()
         };
         let mut c = ControlsPanel::new();
         c.state = Some(ControlsState { apps: vec![app("a.exe", "Alpha", false), app("b.exe", "Beta", true)], ..state() });
@@ -1667,5 +1788,17 @@ mod tests {
         assert!(c.toggle_app_mute(1));
         assert!(!c.state.as_ref().unwrap().apps[1].muted);
         assert!(!c.toggle_app_mute(99));
+    }
+
+    #[test]
+    fn long_tile_labels_keep_their_battery_suffix_visible() {
+        let r = RectF { x: 10.0, y: 20.0, w: 88.0, h: 18.0 };
+        assert_eq!(tile_label_rects(r, 30.0, 32.0), None);
+        let (left, right) = tile_label_rects(r, 140.0, 32.0).unwrap();
+        assert_eq!((left.x, left.w), (10.0, 56.0));
+        assert_eq!((right.x, right.w), (66.0, 32.0));
+        let (left, right) = tile_label_rects(r, 50.0, 120.0).unwrap();
+        assert_eq!(left.w, 0.0);
+        assert_eq!((right.x, right.w), (10.0, 88.0));
     }
 }

@@ -48,9 +48,14 @@ Bottom	Inferior
 Brightness	Brillo
 Built-in screen	Pantalla integrada
 Click	Hacer clic
+Click here to give it a star on GitHub	Haga clic aquí para darle una estrella en GitHub
+Click here to rate it in the Microsoft Store	Haga clic aquí para valorarlo en Microsoft Store
 Ctrl+Shift+Space	Ctrl+Mayús+Espacio
+Cut	Cortar
 Device Manager	Administrador de dispositivos
 Disk Management	Administración de discos
+Do you like GenDock?	¿Le gusta GenDock?
+Empty Recycle Bin	Vaciar Papelera de reciclaje
 Environment variables	Variables de entorno
 Group Policy	Directiva de grupo
 Hover	Pasar el puntero
@@ -59,9 +64,12 @@ Network connections	Conexiones de red
 Open island	Abrir isla
 Open island key	Tecla para abrir la isla
 Opens or closes the island from any app	Abre o cierra la isla desde cualquier aplicación
+Opens with a click; drop files on it to delete them	Se abre con un clic; suelta archivos encima para eliminarlos
+Paste	Pegar
 Point at the closed island, or click it	Apunte a la isla cerrada o haga clic en ella
 Power plans	Planes de energía
 Programs and Features	Programas y características
+Recycle Bin	Papelera de reciclaje
 Screen {}	Pantalla {}
 Brightness can't be changed on this screen	No se puede cambiar el brillo de esta pantalla
 Busy	Ocupado
@@ -264,6 +272,7 @@ Microphone in use	Micrófono en uso
 Microphone is muted	El micrófono está silenciado
 Microphone mute	Micrófono silenciado
 Microphone on the dock	Micrófono en el dock
+Middle-click closes an app	El clic central cierra una aplicación
 Minimal	Minimalista
 Mirror Windows notifications in the island	Reflejar las notificaciones de Windows en la isla
 Mobile hotspot	Punto de acceso móvil
@@ -436,6 +445,7 @@ Search on the dock	Búsqueda en el dock
 Search the web for “{}”	Buscar “{}” en la web
 Second screen only	Solo segunda pantalla
 Secured	Segura
+Select all	Seleccionar todo
 Set up	Configurar
 Setting up	Configurando
 Settings	Configuración
@@ -721,6 +731,7 @@ Click to add	Clic para añadir
 It is in the AI tab already.	Este asistente ya está en la pestaña IA.
 Looking for apps on this PC…	Buscando apps en este PC…
 No AI apps found on this PC.	No se encontraron apps de IA en este PC.
+The AI apps on this PC are all in the AI tab.	Todas las apps de IA de este PC ya están en la pestaña IA.
 Nothing to do	Nada pendiente
 Or copy a website's link or a program's path, then press Paste link.	O copia el enlace de un sitio web o la ruta de un programa y pulsa Pegar vínculo.
 Other screen	Otra pantalla
@@ -736,6 +747,7 @@ Pop up when Windows' banners are off	Mostrar avisos aunque Windows no muestre ba
 Turn off an app's banners in Windows to see it only here	Desactiva los banners de la app en Windows para ver sus avisos solo en la isla
 Support GenDock	Apoyar GenDock
 Start on the dock	Inicio en el dock
+Off: it opens a new window, as on Windows' taskbar	Desactivado: abre una ventana nueva, como en la barra de tareas de Windows
 Off: the Windows key still opens Start	Desactivado: la tecla Windows sigue abriendo Inicio
 Todo	Tareas
 {} done	{} hechas
@@ -747,6 +759,10 @@ Bluetooth devices disconnecting	Dispositivos Bluetooth que se desconectan
 Frequent	Frecuentes
 Pinned	Anclados
 Tray icons	Iconos de bandeja
+Icons by the clock	Iconos junto al reloj
+Ticked ones stay on the dock, the others go under ^	Los marcados se quedan en el dock, los demás van bajo ^
+No app has an icon there now.	Ahora ninguna aplicación tiene un icono ahí.
+Turn on GenDock's taskbar to choose them here.	Activa la barra de tareas de GenDock para elegirlos aquí.
 Hidden	Oculta
 Centred	Centrado
 From the top	Arriba
@@ -770,6 +786,25 @@ This replaces your settings, notes, tasks and reminders.	Esto reemplaza tu confi
 The backup couldn't be saved.	No se pudo guardar la copia de seguridad.
 This is no GenDock backup, or it is damaged.	No es una copia de seguridad de GenDock, o está dañada.
 The backup couldn't be restored. Nothing was changed.	No se pudo restaurar la copia de seguridad. No se ha cambiado nada.
+What's new	Novedades
+Everything that changed in each version	Todo lo que cambió en cada versión
+Back	Atrás
+Light under the pointer	Luz bajo el puntero
+The light square behind the icon you point at	El cuadrado claro detrás del icono que señalas
+Do not disturb	No molestar
+Month	Mes
+Year	Año
+{}% less	{} % menos
+{}% more	{} % más
+Same as before	Igual que antes
+Keep screen time	Conservar el tiempo de pantalla
+Older days go at the next start or the next day	Pasado el plazo, se borra al reiniciar o al otro día
+2 weeks	2 semanas
+3 months	3 meses
+1 year	1 año
+2 years	2 años
+Compact status icons	Iconos de estado compactos
+Less space between the status icons, without smaller icons	Menos espacio entre los iconos de estado, sin reducir su tamaño
 
 # GenDock
 Every year on {} of the lunar calendar	Cada año el {} del calendario lunar

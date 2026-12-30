@@ -3,6 +3,7 @@
 //! name what the pointer rests on.
 
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 use windows::Win32::Foundation::{LPARAM, POINT, RECT};
 use windows::Win32::Graphics::Direct2D::ID2D1Bitmap1;
@@ -12,16 +13,17 @@ use super::bar::{BarHit, TRAY_ICON, centred};
 use super::buttons::OpenFlyout;
 use super::flyout::{self, Flyout, FlyoutKind, RowHit};
 use super::tray::click::{TrayClick, post_click};
-use super::tray::host::Icon;
+use super::tray::host::{Icon, OwnedIcon};
 use super::tray::parse::TrayId;
 use super::tray::settings::{self, IconSetting};
-use super::tray::{in_order, is_mic_sign, order_key, sign_page, split_icons};
+use super::tray::{choice_key, in_order, is_mic_sign, on_dock, order_key, sign_page, split_icons};
 use super::tuck::{menu_against, rect_of};
 use super::{Host, TIMER_TRAY_MENU, clock, icons};
 use crate::config::BarMonitors;
 use crate::layout::RectI;
 use crate::log;
-use crate::render::image::icon_bitmap;
+use crate::render::image::sign_bitmap;
+use crate::window::tray::wants_dark_menu;
 use crate::i18n::tr;
 
 /// What the dock knows of the tray between redraws.
@@ -32,11 +34,13 @@ pub(super) struct TrayView {
     pub more: Vec<Icon>,
     /// An app is using the microphone: what Windows says about it.
     pub mic_use: Option<String>,
-    /// Windows' choices, read again when the set of icons changes.
-    settings: Vec<IconSetting>,
+    /// Windows' choices, read again when the set of icons changes (`None` when
+    /// Windows has no `NotifyIconSettings` key, as on Windows 10).
+    settings: Option<Vec<IconSetting>>,
     ids: Vec<TrayId>,
-    /// Pictures by icon, picture and size (a failed one is remembered).
-    bitmaps: HashMap<(TrayId, isize, i32), Option<ID2D1Bitmap1>>,
+    /// Pictures by icon, picture, size and whether the dock is dark (a
+    /// failed one is remembered).
+    bitmaps: HashMap<(TrayId, isize, i32, bool), Option<ID2D1Bitmap1>>,
     /// The left button's next release ends a double click already sent.
     swallow_up: bool,
 }
@@ -46,6 +50,43 @@ fn guid_of(id: TrayId) -> Option<u128> {
         TrayId::Guid(g) => Some(g),
         TrayId::Window(..) => None,
     }
+}
+
+/// The icons by the clock whose clicks can be passed on, to go to an app that
+/// has no window open (#284).
+pub struct TrayApps(Vec<Icon>);
+
+impl TrayApps {
+    pub(super) fn new(all: Vec<Icon>) -> TrayApps {
+        TrayApps(all.into_iter().filter(|i| i.callback != 0 && !i.hidden && !i.exe.is_empty()).collect())
+    }
+
+    /// Clicks the icon of the program `exe`, once or twice; false without one.
+    pub fn click(&self, exe: &str, double: bool) -> bool {
+        let kind = if double { TrayClick::Double } else { TrayClick::Left };
+        // The very file first: two programs can have one name.
+        let exact = self.0.iter().filter(|i| i.exe.eq_ignore_ascii_case(exe));
+        let named = self.0.iter().filter(|i| !i.exe.eq_ignore_ascii_case(exe) && same_program(&i.exe, exe));
+        exact.chain(named).any(|i| post_click(i, kind, cursor()))
+    }
+}
+
+/// An icon that Settings lists to be kept on the dock or under "^" (#399).
+pub struct TrayChoice {
+    /// What the choice is kept by.
+    pub key: String,
+    pub exe: String,
+    pub tip: String,
+    /// Where Windows has it: on the dock, or not.
+    pub windows: bool,
+    pub picture: Option<Arc<OwnedIcon>>,
+}
+
+/// The same program file, by its name: a tray icon's path can begin with a
+/// folder's GUID.
+pub fn same_program(a: &str, b: &str) -> bool {
+    let name = |p: &str| p.rsplit(['\\', '/']).next().unwrap_or_default().to_ascii_lowercase();
+    !name(a).is_empty() && name(a) == name(b)
 }
 
 fn cursor() -> (i32, i32) {
@@ -91,6 +132,14 @@ impl Host {
         }
     }
 
+    /// The icons there are now, less Windows' own signs, which aren't chosen.
+    pub(super) fn tray_choices(&self) -> Vec<TrayChoice> {
+        let view = &self.tray_view;
+        let s = view.settings.as_deref();
+        let apps = view.shown.iter().chain(&view.more).filter(|i| sign_page(i.id).is_none());
+        apps.map(|i| TrayChoice { key: choice_key(i), exe: i.exe.clone(), tip: i.tip.clone(), windows: settings::is_promoted(s, guid_of(i.id), i.uid, &i.exe), picture: i.icon.clone() }).collect()
+    }
+
     /// Drops the icons of apps that are gone, and shows the rest.
     pub(super) fn sweep_tray(&mut self) {
         if self.tray.as_ref().is_some_and(|t| t.remove_dead()) {
@@ -111,8 +160,9 @@ impl Host {
             view.settings = settings::read_settings();
             view.ids = ids;
         }
-        let s = &view.settings;
-        let (shown, more) = split_icons(&all, |i| settings::is_promoted(s, guid_of(i.id), i.uid, &i.exe));
+        let s = view.settings.as_deref();
+        let cfg = &self.cfg;
+        let (shown, more) = split_icons(&all, |i| on_dock(&choice_key(i), &cfg.tray_shown, &cfg.tray_hidden, settings::is_promoted(s, guid_of(i.id), i.uid, &i.exe)));
         let shown = in_order(shown, &self.cfg.tray_order);
         let more = in_order(more, &self.cfg.tray_order);
         view.mic_use = shown.iter().find(|i| is_mic_sign(i.id)).map(|i| i.tip.clone());
@@ -124,17 +174,18 @@ impl Host {
         let view = &mut self.tray_view;
         // Pictures of icons that changed or went are forgotten.
         let live: HashSet<(TrayId, isize)> = all.iter().filter_map(|i| Some((i.id, i.icon.as_ref()?.handle().0 as isize))).collect();
-        view.bitmaps.retain(|(id, h, _), _| live.contains(&(*id, *h)));
+        view.bitmaps.retain(|(id, h, ..), _| live.contains(&(*id, *h)));
     }
 
     fn tray_bitmap(&mut self, icon: &Icon, scale: f32) -> Option<ID2D1Bitmap1> {
         let h = icon.icon.as_ref()?.handle();
         let px = icons::native_icon_px(TRAY_ICON, scale);
-        let key = (icon.id, h.0 as isize, px);
+        let dark = wants_dark_menu(&self.theme);
+        let key = (icon.id, h.0 as isize, px, dark);
         if let Some(b) = self.tray_view.bitmaps.get(&key) {
             return b.clone();
         }
-        let b = icon_bitmap(&self.dev, h, px.max(1) as u32).map_err(|e| log::debug(&format!("tray icon picture failed: {e}"))).ok();
+        let b = sign_bitmap(&self.dev, h, px.max(1) as u32, dark).map_err(|e| log::debug(&format!("tray icon picture failed: {e}"))).ok();
         self.tray_view.bitmaps.insert(key, b.clone());
         b
     }
@@ -418,6 +469,7 @@ impl Host {
             BarHit::Search => tr("Search").into(),
             BarHit::Chevron => tr("Show hidden icons").into(),
             BarHit::More => tr("More apps").into(),
+            BarHit::Bin => tr("Recycle Bin").into(),
             BarHit::Mic => match (&self.tray_view.mic_use, self.mic) {
                 (_, Some(true)) => tr("Microphone is muted").into(),
                 (Some(who), _) if !who.is_empty() => who.clone(),
@@ -447,7 +499,7 @@ fn overflow_on_screen(f: &OpenFlyout) -> Vec<RectI> {
     }
     let px = |v: f32| (v * f.flyout.scale()).round() as i32;
     let cells = flyout::overflow_cells(f.tray.len());
-    cells.iter().map(|c| RectI { left: win.left + px(c.x), top: win.top + px(c.y), right: win.left + px(c.x + c.w), bottom: win.top + px(c.y + c.h) }).collect()
+    cells.iter().map(|c| f.flyout.shown_at(*c)).map(|c| RectI { left: win.left + px(c.x), top: win.top + px(c.y), right: win.left + px(c.x + c.w), bottom: win.top + px(c.y + c.h) }).collect()
 }
 
 /// "Volume 45%", or "Muted".

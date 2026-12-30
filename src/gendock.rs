@@ -117,6 +117,32 @@ mod tests {
     }
 
     #[test]
+    fn whats_new_shows_gendocks_own_notes() {
+        // Upstream's CHANGELOG.md is PixelPerch's notes, with its download links.
+        let log = read("CHANGELOG.md");
+        assert!(log.contains("version of GenDock") && log.contains("# 1.2.9 (2026-12-14)"), "CHANGELOG.md is not GenDock's");
+        assert!(!log.contains("releases/download"), "CHANGELOG.md links upstream's downloads");
+        assert!(!read("scripts/release.ps1").contains("\"PixelPerch $Version\""));
+    }
+
+    #[test]
+    fn the_one_question_asks_for_a_star_on_gendock_not_upstream() {
+        let rating = read("src/rating.rs");
+        assert!(rating.contains("\"https://github.com/tientv2026/GenDock\""), "rating.rs: GenDock's page");
+        // Upstream's Store product is its author's app.
+        assert!(!rating.contains("9P2959VB9726") && !rating.contains("Rover1218"));
+        assert!(!read("README.md").contains("9P2959VB9726"), "README links upstream's Store page");
+    }
+
+    #[test]
+    fn upstreams_sponsors_and_governance_are_left_out() {
+        let readme = read("README.md");
+        assert!(!readme.contains("github.com/sponsors/Rover1218") && !readme.contains("## Sponsors"));
+        assert!(!root().join("GOVERNANCE.md").exists(), "GOVERNANCE.md names upstream's maintainer");
+        assert!(!read("CONTRIBUTING.md").contains("GOVERNANCE.md"));
+    }
+
+    #[test]
     fn issues_and_reports_go_to_gendock_and_its_own_prs_are_not_refused() {
         let mut all = Vec::new();
         files(&root().join(".github"), &["yml", "md"], &mut all);

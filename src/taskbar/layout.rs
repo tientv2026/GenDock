@@ -16,9 +16,14 @@ pub const BUTTON_W: f32 = 36.0;
 pub const DIVIDER: f32 = 13.0;
 pub const CHEVRON_W: f32 = 26.0;
 pub const TRAY_W: f32 = 30.0;
+const COMPACT_CHEVRON_W: f32 = 20.0;
+const COMPACT_TRAY_W: f32 = 24.0;
 /// Battery icon and percentage, side by side (stacked on a vertical dock).
 pub const BATTERY_LEN: f32 = 62.0;
 pub const BATTERY_LEN_V: f32 = 40.0;
+// Keep room for the percentage (including 100%) and both lines on a side dock.
+const COMPACT_BATTERY_LEN: f32 = 58.0;
+const COMPACT_BATTERY_LEN_V: f32 = 36.0;
 /// Time over date (the short two-line clock on a vertical dock).
 pub const CLOCK_LEN: f32 = 74.0;
 pub const CLOCK_LEN_V: f32 = 40.0;
@@ -45,6 +50,10 @@ pub struct DockParts {
     pub tasks: Vec<RectF>,
     /// Shown when not every app fits; lists the rest.
     pub more: Option<RectF>,
+    /// The Recycle Bin, between two lines after the apps, when it's switched
+    /// on (#364): the slot of the line before it, and its own.
+    pub bin_divider: Option<RectF>,
+    pub bin: Option<RectF>,
     pub divider: RectF,
     /// The "^" button for tray icons kept off the dock.
     pub chevron: Option<RectF>,
@@ -74,6 +83,7 @@ pub struct Contents {
     pub no_start: bool,
     pub search: bool,
     pub tasks: usize,
+    pub bin: bool,
     pub tray: usize,
     pub chevron: bool,
     pub mic: bool,
@@ -88,14 +98,16 @@ pub struct Contents {
     pub clock: bool,
     pub desktop: bool,
     pub status_order: [StatusItem; 8],
+    pub compact_status_icons: bool,
 }
 
 impl Contents {
     const EMPTY: Self = Self {
-        no_start: false, search: false, tasks: 0, tray: 0, chevron: false,
+        no_start: false, search: false, tasks: 0, bin: false, tray: 0, chevron: false,
         mic: false, lang: false, net: false, net_speed: false, sound: false,
         quick: false, battery: false, clock: false, desktop: false,
         status_order: DEFAULT_STATUS_ORDER,
+        compact_status_icons: false,
     };
 }
 
@@ -108,35 +120,49 @@ impl Default for Contents {
 /// Lays out a dock `thick` DIPs thick that may be at most `max_len` long,
 /// with Start's and the apps' buttons `button` long.
 pub fn layout_dock(thick: f32, max_len: f32, vertical: bool, contents: Contents, button: f32) -> DockParts {
-    let Contents { no_start, search, tasks, tray, chevron, mic, lang, net, net_speed, sound, quick, battery, clock, desktop, status_order } = contents;
+    let Contents { no_start, search, tasks, bin, tray, chevron, mic, lang, net, net_speed, sound, quick, battery, clock, desktop, status_order, compact_status_icons } = contents;
+    // The status area grows with the apps' icons, so the tray and the rest
+    // stay in the same proportion to them.
+    let k = button / BUTTON_W;
+    let (chevron_w, tray_w) = if compact_status_icons { (COMPACT_CHEVRON_W, COMPACT_TRAY_W) } else { (CHEVRON_W, TRAY_W) };
+    let (chevron_w, tray_w) = (chevron_w * k, tray_w * k);
     let cell = |at: f32, size: f32| {
         if vertical { RectF { x: 0.0, y: at, w: thick, h: size } } else { RectF { x: at, y: 0.0, w: size, h: thick } }
     };
-    let (battery_len, clock_len) = if vertical { (BATTERY_LEN_V, CLOCK_LEN_V) } else { (BATTERY_LEN, CLOCK_LEN) };
+    let battery_len = match (compact_status_icons, vertical) {
+        (true, true) => COMPACT_BATTERY_LEN_V,
+        (true, false) => COMPACT_BATTERY_LEN,
+        (false, true) => BATTERY_LEN_V,
+        (false, false) => BATTERY_LEN,
+    };
+    let clock_len = if vertical { CLOCK_LEN_V } else { CLOCK_LEN };
+    let (battery_len, clock_len) = (battery_len * k, clock_len * k);
     let battery_len = if battery { battery_len } else { 0.0 };
     let clock_len = if clock { clock_len } else { 0.0 };
-    // With nothing after it, there is nothing to divide.
-    let divider_len = if tray > 0 || chevron || mic || lang || net || sound || quick || battery || clock || desktop { DIVIDER } else { 0.0 };
+    // With nothing after it, there is nothing to divide; the bin has a line
+    // on both sides.
+    let divider_len = if bin || tray > 0 || chevron || mic || lang || net || sound || quick || battery || clock || desktop { DIVIDER } else { 0.0 };
     let desktop_len = if desktop { DESKTOP_W } else { 0.0 };
-    let mic_len = if mic { TRAY_W } else { 0.0 };
+    let mic_len = if mic { tray_w } else { 0.0 };
     let net_len = match (net, net_speed, vertical) {
-        (_, false, _) => TRAY_W,
-        (true, true, false) => TRAY_W + SPEED_LEN,
-        (true, true, true) => TRAY_W + SPEED_LEN_V,
-        (false, true, false) => SPEED_ALONE_LEN,
-        (false, true, true) => SPEED_LEN_V,
+        (_, false, _) => tray_w,
+        (true, true, false) => tray_w + SPEED_LEN * k,
+        (true, true, true) => tray_w + SPEED_LEN_V * k,
+        (false, true, false) => SPEED_ALONE_LEN * k,
+        (false, true, true) => SPEED_LEN_V * k,
     };
     let net = net || net_speed;
-    let icons_len = if net { net_len } else { 0.0 } + TRAY_W * (usize::from(sound) + usize::from(quick)) as f32;
+    let icons_len = if net { net_len } else { 0.0 } + tray_w * (usize::from(sound) + usize::from(quick)) as f32;
     let lang_len = match (lang, vertical) {
         (false, _) => 0.0,
-        (true, false) => LANG_LEN,
-        (true, true) => LANG_LEN_V,
+        (true, false) => LANG_LEN * k,
+        (true, true) => LANG_LEN_V * k,
     };
-    let tail = divider_len + if chevron { CHEVRON_W } else { 0.0 } + TRAY_W * tray as f32 + mic_len + lang_len + icons_len + battery_len + clock_len + desktop_len;
+    let tail = divider_len + if chevron { chevron_w } else { 0.0 } + tray_w * tray as f32 + mic_len + lang_len + icons_len + battery_len + clock_len + desktop_len;
     let search_len = if search { button } else { 0.0 };
     let start_len = if no_start { 0.0 } else { button };
-    let fixed = DOCK_PAD + start_len + search_len + tail + DOCK_PAD;
+    let bin_len = if bin { DIVIDER + button } else { 0.0 };
+    let fixed = DOCK_PAD + start_len + search_len + bin_len + tail + DOCK_PAD;
 
     // When the apps don't fit, keep a slot for "more".
     let (shown, more) = if fixed + button * tasks as f32 <= max_len {
@@ -155,19 +181,21 @@ pub fn layout_dock(thick: f32, max_len: f32, vertical: bool, contents: Contents,
     let search = search.then(|| take(search_len));
     let task_cells = (0..shown).map(|_| take(button)).collect();
     let more = more.then(|| take(button));
+    let bin_divider = bin.then(|| take(DIVIDER));
+    let bin = bin.then(|| take(button));
     let divider = take(divider_len);
-    let mut parts = DockParts { start, search, tasks: task_cells, more, divider, ..DockParts::default() };
+    let mut parts = DockParts { start, search, tasks: task_cells, more, bin_divider, bin, divider, ..DockParts::default() };
     for item in status_order {
         match item {
             StatusItem::Tray => {
-                parts.chevron = chevron.then(|| take(CHEVRON_W));
-                parts.tray = (0..tray).map(|_| take(TRAY_W)).collect();
+                parts.chevron = chevron.then(|| take(chevron_w));
+                parts.tray = (0..tray).map(|_| take(tray_w)).collect();
             }
             StatusItem::Mic => parts.mic = mic.then(|| take(mic_len)),
             StatusItem::Language => parts.lang = lang.then(|| take(lang_len)),
             StatusItem::Network => parts.net = net.then(|| take(net_len)),
-            StatusItem::Sound => parts.sound = sound.then(|| take(TRAY_W)),
-            StatusItem::Quick => parts.quick = quick.then(|| take(TRAY_W)),
+            StatusItem::Sound => parts.sound = sound.then(|| take(tray_w)),
+            StatusItem::Quick => parts.quick = quick.then(|| take(tray_w)),
             StatusItem::Battery => parts.battery = battery.then(|| take(battery_len)),
             StatusItem::Clock => parts.clock = clock.then(|| take(clock_len)),
         }
@@ -178,7 +206,7 @@ pub fn layout_dock(thick: f32, max_len: f32, vertical: bool, contents: Contents,
 }
 
 /// The same dock stretched to `span` (DIP): Start and the apps
-/// centred on it, and from the divider on at its far end, as Windows'
+/// centred on it, and from the Recycle Bin or the divider on at its far end, as Windows'
 /// taskbar has them. Apps that can't be centred stop before the divider.
 /// Down a side dock with `top`, Start and the apps stay at the top instead,
 /// and new apps are added below the last one, so no gap opens above them.
@@ -200,6 +228,8 @@ pub fn stretch(parts: &DockParts, span: f32, vertical: bool, top: bool) -> DockP
         search: parts.search.map(h),
         tasks: parts.tasks.iter().copied().map(h).collect(),
         more: parts.more.map(h),
+        bin_divider: parts.bin_divider.map(t),
+        bin: parts.bin.map(t),
         divider: t(parts.divider),
         chevron: parts.chevron.map(t),
         tray: parts.tray.iter().copied().map(t).collect(),
@@ -225,6 +255,8 @@ impl DockParts {
             search: self.search.map(m),
             tasks: self.tasks.iter().copied().map(m).collect(),
             more: self.more.map(m),
+            bin_divider: self.bin_divider.map(m),
+            bin: self.bin.map(m),
             divider: m(self.divider),
             chevron: self.chevron.map(m),
             tray: self.tray.iter().copied().map(m).collect(),
@@ -273,6 +305,135 @@ mod tests {
             } else {
                 assert_eq!(cells.map(|r| r.x), [6.0, 42.0, 55.0, 81.0, 111.0, 141.0, 171.0, 219.0, 295.0, 325.0, 355.0, 417.0, 491.0]);
                 assert_eq!(p.len, 519.0);
+            }
+        }
+    }
+
+    #[test]
+    fn the_recycle_bin_stands_between_two_lines_after_the_apps_and_never_makes_way_for_them() {
+        for vertical in [false, true] {
+            let at = |r: RectF| if vertical { (r.y, r.h) } else { (r.x, r.w) };
+            let with = |tasks, max| layout_dock(48.0, max, vertical, Contents { tasks, bin: true, clock: true, ..Contents::default() }, BUTTON_W);
+            let p = with(3, 2000.0);
+            let (last, line, bin, divider) = (at(p.tasks[2]), at(p.bin_divider.unwrap()), at(p.bin.unwrap()), at(p.divider));
+            assert_eq!(line, (last.0 + last.1, DIVIDER));
+            assert_eq!(bin, (line.0 + line.1, BUTTON_W));
+            assert_eq!(divider, (bin.0 + bin.1, DIVIDER));
+            let alone = layout_dock(48.0, 2000.0, vertical, Contents { tasks: 3, bin: true, ..Contents::default() }, BUTTON_W);
+            assert_eq!(at(alone.divider).1, DIVIDER, "with nothing after it too");
+            let without = layout_dock(48.0, 2000.0, vertical, Contents { tasks: 3, clock: true, ..Contents::default() }, BUTTON_W);
+            assert_eq!((p.len, without.bin, without.bin_divider), (without.len + DIVIDER + BUTTON_W, None, None));
+            // Too many apps: "more", then the bin, still within the screen.
+            let full = with(30, 500.0);
+            let (more, line) = (at(full.more.unwrap()), at(full.bin_divider.unwrap()));
+            assert_eq!(line.0, more.0 + more.1);
+            assert!(full.len <= 500.0 && !full.tasks.is_empty());
+        }
+    }
+
+    #[test]
+    fn on_a_full_width_dock_the_recycle_bin_keeps_both_its_lines() {
+        for vertical in [false, true] {
+            let at = |r: RectF| if vertical { r.y } else { r.x };
+            let fit = layout_dock(48.0, 2000.0, vertical, Contents { tasks: 3, bin: true, clock: true, ..Contents::default() }, BUTTON_W);
+            let full = stretch(&fit, 1500.0, vertical, false);
+            let bin = at(full.bin.unwrap());
+            assert_eq!((at(full.bin_divider.unwrap()), at(full.divider)), (bin - DIVIDER, bin + BUTTON_W));
+            let (start, end) = (at(full.start), at(full.tasks[2]) + BUTTON_W);
+            assert!((start + end - 1500.0).abs() < 0.01, "the apps alone are centred: {start} {end}");
+        }
+    }
+
+    #[test]
+    fn status_items_grow_with_the_icon_size() {
+        for vertical in [false, true] {
+            let normal = layout_dock(48.0, 2000.0, vertical, all_status_items(), BUTTON_W);
+            let bigger = layout_dock(48.0, 2000.0, vertical, all_status_items(), BUTTON_W * 1.5);
+            let lengths = |p: &DockParts| {
+                let len = |r: RectF| if vertical { r.h } else { r.w };
+                [
+                    len(p.chevron.unwrap()), len(p.tray[0]), len(p.mic.unwrap()),
+                    len(p.lang.unwrap()), len(p.net.unwrap()), len(p.sound.unwrap()),
+                    len(p.quick.unwrap()), len(p.battery.unwrap()), len(p.clock.unwrap()),
+                ]
+            };
+            assert_eq!(lengths(&bigger), lengths(&normal).map(|l| l * 1.5), "vertical={vertical}");
+            let len = |r: RectF| if vertical { r.h } else { r.w };
+            assert_eq!(len(bigger.desktop.unwrap()), len(normal.desktop.unwrap()));
+        }
+    }
+    #[test]
+    fn compact_status_slots_shrink_without_changing_other_buttons() {
+        for vertical in [false, true] {
+            for percent in (100..=150).step_by(10) {
+                let k = percent as f32 / 100.0;
+                let contents = Contents { tasks: 3, search: true, bin: true, ..all_status_items() };
+                for net_speed in [false, true] {
+                    let contents = Contents { net_speed, ..contents };
+                    let normal = layout_dock(72.0, 2000.0, vertical, contents, BUTTON_W * k);
+                    let compact = layout_dock(72.0, 2000.0, vertical, Contents { compact_status_icons: true, ..contents }, BUTTON_W * k);
+                    let len = |r: RectF| if vertical { r.h } else { r.w };
+                    assert_eq!((normal.start, normal.search, &normal.tasks, normal.bin, normal.divider),
+                               (compact.start, compact.search, &compact.tasks, compact.bin, compact.divider));
+                    let near = |a: f32, b: f32| assert!((a - b).abs() < 0.01, "{a} != {b}");
+                    for r in compact.tray.iter().copied().chain([compact.mic.unwrap(), compact.sound.unwrap(), compact.quick.unwrap()]) {
+                        near(len(r), COMPACT_TRAY_W * k);
+                    }
+                    near(len(compact.chevron.unwrap()), COMPACT_CHEVRON_W * k);
+                    let speed = if net_speed { if vertical { SPEED_LEN_V } else { SPEED_LEN } } else { 0.0 };
+                    near(len(compact.net.unwrap()), (COMPACT_TRAY_W + speed) * k);
+                    near(len(compact.battery.unwrap()), (if vertical { COMPACT_BATTERY_LEN_V } else { COMPACT_BATTERY_LEN }) * k);
+                    for (a, b) in [(normal.clock, compact.clock), (normal.lang, compact.lang), (normal.desktop, compact.desktop)] {
+                        near(len(a.unwrap()), len(b.unwrap()));
+                    }
+                    near(normal.len - compact.len, 46.0 * k);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn compact_status_icons_leave_speed_without_an_icon_unchanged() {
+        for vertical in [false, true] {
+            let contents = Contents { net_speed: true, ..Contents::default() };
+            for percent in (100..=150).step_by(10) {
+                let button = BUTTON_W * percent as f32 / 100.0;
+                let normal = layout_dock(72.0, 2000.0, vertical, contents, button);
+                let compact = layout_dock(72.0, 2000.0, vertical, Contents { compact_status_icons: true, ..contents }, button);
+                assert_eq!(normal, compact);
+            }
+        }
+    }
+
+    #[test]
+    fn every_compact_status_slot_remains_clickable_on_both_axes() {
+        use StatusItem::*;
+        for vertical in [false, true] {
+            for percent in (100..=150).step_by(10) {
+                let contents = Contents {
+                    status_order: [Clock, Quick, Battery, Sound, Tray, Network, Language, Mic],
+                    compact_status_icons: true, ..all_status_items()
+                };
+                let p = layout_dock(72.0, 2000.0, vertical, contents, BUTTON_W * percent as f32 / 100.0);
+                for p in [p.clone(), stretch(&p, 2000.0, vertical, false)] {
+                    let hits = hits_of(&p);
+                    let cells = reordered_cells(&p);
+                    for (r, hit) in cells {
+                        for scale in [1.0_f32, 1.25, 1.5, 2.0] {
+                            // Corners just inside the slot, converted to physical pixels.
+                            for x in [r.x + 1.0, r.x + r.w - 2.0] {
+                                for y in [r.y + 1.0, r.y + r.h - 2.0] {
+                                    assert_eq!(hit_at(&hits, (x * scale).round() / scale, (y * scale).round() / scale), Some(hit));
+                                }
+                            }
+                        }
+                    }
+                    for pair in cells.windows(2) {
+                        let (a, b) = (pair[0].0, pair[1].0);
+                        let gap = if vertical { b.y - a.y - a.h } else { b.x - a.x - a.w };
+                        assert!(gap.abs() < 0.01, "gap or overlap between status slots: {gap}");
+                    }
+                }
             }
         }
     }

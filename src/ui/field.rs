@@ -5,13 +5,14 @@ use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, SetForegroundWindow};
 
 use super::edit::word_start;
+use super::textbox::{CTRL_A, CTRL_C, CTRL_V, CTRL_X, Clicked};
+use crate::clipboard::watch::{self, Payload};
 use crate::layout::RectF;
+use crate::log;
 use crate::ui::painter::{Painter, TextStyle};
 
 pub const MAX_TEXT: usize = 64;
-/// What Windows types for Ctrl+A.
-const CTRL_A: char = '\u{1}';
-/// And for Ctrl+Backspace.
+/// What Windows types for Ctrl+Backspace.
 const CTRL_BACKSPACE: char = '\u{7f}';
 const CARET_H: f32 = 14.0;
 
@@ -118,7 +119,37 @@ impl Field {
         self.keys.release();
     }
 
-    pub fn type_char(&mut self, c: char) {
+    /// A typed character, or Ctrl and a letter: Ctrl+C, X and V go to the
+    /// clipboard and come from it (#393).
+    pub fn on_char(&mut self, c: char, hwnd: HWND) {
+        let put = |t: &str| watch::write(hwnd, Payload::Text(t), false).inspect_err(|e| log::debug(&format!("copying from a field failed: {e}"))).is_ok();
+        self.with_clipboard(c, || watch::read_text(hwnd), put);
+    }
+
+    fn with_clipboard(&mut self, c: char, get: impl FnOnce() -> Option<String>, put: impl FnOnce(&str) -> bool) {
+        match c {
+            CTRL_V => {
+                if let Some(t) = get() {
+                    self.paste(&t);
+                }
+            }
+            // Only what Ctrl+A chose, and never gone without being copied.
+            CTRL_C | CTRL_X => {
+                if self.all_selected() && put(&self.text) && c == CTRL_X {
+                    self.text.clear();
+                    self.selected = false;
+                }
+            }
+            c => self.type_char(c),
+        }
+    }
+
+    /// What the right-click menu has to know.
+    pub fn clicked(&self) -> Clicked {
+        Clicked { selected: self.all_selected(), any: !self.text.is_empty() }
+    }
+
+    fn type_char(&mut self, c: char) {
         if c == CTRL_A {
             self.selected = !self.text.is_empty();
             return;
@@ -165,16 +196,20 @@ impl Field {
             let mark = RectF { x: r.x - 2.0, y: r.y + (r.h - CARET_H - 4.0) / 2.0, w: (tw + 4.0).min(r.w + 2.0), h: CARET_H + 4.0 };
             p.round_rect(mark, 3.0, crate::config::Rgba(a.0, a.1, a.2, 0x70));
         }
+        // Mirrored, words that read left to right stand against the box's right
+        // end, which is where they are typed.
+        let ltr_in_rtl = p.mirrored().is_some() && !crate::ui::painter::right_to_left(text);
         if over > 0.0 {
             p.push_clip(r);
-            p.text(text, RectF { x: r.x - over, w: tw + 2.0, ..r }, &st);
+            let shift = if ltr_in_rtl { 0.0 } else { over };
+            p.text(text, RectF { x: r.x - shift, w: tw + 2.0, ..r }, &st);
             p.pop_clip();
         } else {
             p.text(text, r, &st);
         }
         if self.active() {
             // A drawn caret, centred in the box (a typed "|" sits low).
-            let x = caret_x(r.x, r.w, tw);
+            let x = if ltr_in_rtl { r.x - 1.0 } else { caret_x(r.x, r.w, tw) };
             let caret = RectF { x, y: r.y + (r.h - CARET_H) / 2.0, w: 1.5, h: CARET_H };
             let c = p.theme.text;
             p.round_rect(caret, 0.75, c);
@@ -263,6 +298,33 @@ mod tests {
         // Nothing to select in an empty field.
         f.type_char(CTRL_A);
         assert!(!f.all_selected());
+    }
+
+    #[test]
+    fn ctrl_c_x_and_v_copy_cut_and_paste() {
+        // The clipboard: what is on it, and whether it can be written to.
+        let press = |f: &mut Field, c, on: Option<&str>, works: bool| {
+            let mut put = None;
+            f.with_clipboard(c, || on.map(str::to_string), |t| {
+                put = Some(t.to_string());
+                works
+            });
+            put
+        };
+        let mut f = Field::typed("pay ");
+        assert_eq!(press(&mut f, CTRL_V, Some("rent\r\n"), true), None);
+        assert_eq!(f.text, "pay rent");
+        press(&mut f, CTRL_V, None, true);
+        assert_eq!(f.text, "pay rent", "no text to paste");
+        // Nothing chosen: nothing to copy or cut.
+        assert_eq!((press(&mut f, CTRL_C, None, true), press(&mut f, CTRL_X, None, true)), (None, None));
+        press(&mut f, CTRL_A, None, true);
+        assert_eq!(press(&mut f, CTRL_C, None, true).as_deref(), Some("pay rent"));
+        assert!(f.all_selected() && f.clicked() == Clicked { selected: true, any: true }, "still chosen after copying");
+        assert_eq!(press(&mut f, CTRL_X, None, false).as_deref(), Some("pay rent"));
+        assert_eq!(f.text, "pay rent", "not copied, so not taken away");
+        press(&mut f, CTRL_X, None, true);
+        assert_eq!((f.text.as_str(), f.clicked()), ("", Clicked { selected: false, any: false }));
     }
 
     #[test]
